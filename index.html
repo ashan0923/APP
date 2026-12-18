@@ -1,0 +1,3475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>纸箱打托 / Pallet Calc</title>
+<!-- 批量输入: 粘贴导入 / CSV 导入 (见下方按钮) -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,'Segoe UI','Microsoft YaHei',sans-serif;background:#f1f5f9;color:#1e293b;line-height:1.6;font-size:14px}
+.container{max-width:1320px;margin:0 auto;padding:20px}
+header{text-align:center;margin-bottom:20px}
+header h1{font-size:22px;font-weight:700;color:#0f172a;letter-spacing:-.5px;line-height:1.4}
+header h1 .sub{font-size:15px;font-weight:400;color:#64748b;display:block;margin-top:2px}
+header p{color:#64748b;margin-top:6px;font-size:13px}
+
+/* 模式切换 */
+.mode-tabs{display:flex;gap:4px;margin-bottom:20px;background:#fff;border-radius:10px;padding:4px;box-shadow:0 1px 3px rgba(0,0,0,.08);width:fit-content}
+.mode-tab{padding:8px 24px;border:none;border-radius:8px;background:transparent;color:#64748b;font-size:14px;font-weight:500;cursor:pointer;transition:all .2s}
+.mode-tab.active{background:#2563eb;color:#fff}
+.mode-tab:hover:not(.active){color:#1e293b}
+
+/* 输入面板 */
+.input-panel{background:#fff;border-radius:12px;padding:20px 24px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:20px}
+.input-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.input-row:last-child{margin-bottom:0}
+.input-group{display:flex;flex-direction:column;gap:4px}
+.input-group label{font-size:12px;color:#64748b;font-weight:500;white-space:nowrap}
+.input-group input,.input-group select{padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none;transition:border-color .2s;width:120px}
+.input-group input:focus,.input-group select:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.input-group input[type=number]{width:90px}
+.btn-calc{background:#2563eb;color:#fff;border:none;padding:10px 32px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;transition:background .2s;height:38px}
+.btn-calc:hover{background:#1d4ed8}
+.btn-danger{background:#fef2f2;color:#dc2626;border:1px solid #fecaca;padding:6px 12px;border-radius:6px;font-size:13px;cursor:pointer}
+.btn-danger:hover{background:#fee2e2}
+.btn-add{background:#f0fdf4;color:#16a34a;border:1px solid #86efac;padding:8px 20px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer}
+.btn-add:hover{background:#dcfce7}
+
+/* 纸箱表格 */
+.box-table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:12px}
+.box-table th{padding:10px 8px;text-align:left;background:#f8fafc;color:#64748b;font-weight:600;font-size:12px;border-bottom:2px solid #e2e8f0}
+.box-table td{padding:8px;border-bottom:1px solid #f1f5f4}
+.box-table td input{padding:6px 8px;border:1px solid #e2e8f0;border-radius:6px;font-size:14px;width:100%;min-width:80px}
+.box-table td input[type=number]{width:90px}
+.box-table .col-name{width:130px}
+.box-table .col-num{width:110px}
+.box-table .col-action{width:50px;text-align:center}
+
+/* 模式设置区 */
+.mode-settings{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f4}
+
+/* 错误 */
+.error-box{background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:12px 16px;border-radius:8px;margin-bottom:16px;font-size:13px}
+
+/* 结果区域 */
+.pallet-section{background:#fff;border-radius:12px;padding:20px 24px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:20px}
+.pallet-header{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.pallet-header h2{font-size:18px;font-weight:600;color:#0f172a}
+.badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-rec{background:#dcfce7;color:#16a34a}
+.badge-auto{background:#dbeafe;color:#2563eb}
+.badge-warn{background:#fef3c7;color:#d97706}
+.auto-note{font-size:12px;color:#64748b}
+.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:16px}
+.result-card{border:1px solid #e2e8f0;border-radius:10px;padding:16px}
+.result-card.highlight{border-color:#86efac;background:#f0fdf4}
+.result-card h3{font-size:13px;color:#64748b;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.result-card h3 .limit{font-size:12px;color:#94a3b8;font-weight:400}
+.stat-row{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px solid #f8fafc}
+.stat-row:last-child{border-bottom:none}
+.stat-label{color:#64748b;font-size:12px}
+.stat-value{font-weight:600;font-size:14px;color:#1e293b}
+.stat-value.big{font-size:22px;color:#2563eb}
+.stat-value .unit{font-size:12px;color:#94a3b8;font-weight:400;margin-left:2px}
+.height-bar{margin-top:10px;height:6px;background:#f1f5f9;border-radius:3px;overflow:hidden}
+.height-bar-fill{height:100%;border-radius:3px}
+.height-bar-fill.ok{background:linear-gradient(90deg,#22c55e,#16a34a)}
+.height-bar-fill.warn{background:linear-gradient(90deg,#f59e0b,#d97706)}
+.height-bar-fill.over{background:linear-gradient(90deg,#ef4444,#dc2626)}
+
+/* 层分配表格 */
+.layer-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
+.layer-table th{padding:10px 12px;text-align:left;background:#f8fafc;color:#64748b;font-weight:600;font-size:12px;border-bottom:2px solid #e2e8f0;white-space:nowrap}
+.layer-table td{padding:10px 12px;border-bottom:1px solid #f1f5f4;color:#1e293b;vertical-align:top}
+.layer-table tr:hover td{background:#f8fafc}
+.layer-table .layer-num{font-weight:700;color:#2563eb;width:90px;white-space:nowrap}
+.layer-tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;margin-right:4px;margin-bottom:2px}
+.tag-a{background:#dcfce7;color:#16a34a}
+.tag-b{background:#dbeafe;color:#2563eb}
+.tag-c{background:#cffafe;color:#0891b2}
+.tag-d{background:#f3e8ff;color:#9333ea}
+
+/* 图表 */
+.diagram-section{display:flex;gap:20px;flex-wrap:wrap;margin-top:8px}
+.diagram-box{flex:1;min-width:320px}
+.diagram-title{font-size:13px;font-weight:600;color:#64748b;margin-bottom:8px}
+
+/* 信息区 */
+.info-section{background:#fff;border-radius:12px;padding:16px 24px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:20px}
+.info-section h3{font-size:14px;color:#475569;margin-bottom:8px}
+.info-section ul{list-style:none;padding:0}
+.info-section li{padding:4px 0;color:#64748b;font-size:13px;padding-left:16px;position:relative;line-height:1.5}
+.info-section li::before{content:'\2022';position:absolute;left:0;color:#cbd5e1}
+.info-section li .li-en{color:#94a3b8;font-size:12px}
+
+/* 多托盘/多柜提示 */
+.pallet-count-box{background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#92400e}
+
+/* 隐藏 */
+.hidden{display:none}
+
+@media(max-width:768px){.input-row,.mode-settings{flex-direction:column}.input-group input,.input-group select{width:100%}.box-table td input{width:100%;min-width:60px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>纸箱打托<span class="sub">Pallet Calculator</span></h1>
+    <p>多种纸箱混合打托（自动识别预打托摞叠） / 散箱摆柜计算 | Multi-box Palletizing (Auto Pre-pallet Detection) &amp; Container Loading</p>
+  </header>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="pallet">打托 / Palletize</button>
+    <button class="mode-tab" data-mode="container">散箱 / Container</button>
+  </div>
+
+  <!-- ============ 纸箱输入 ============ -->
+  <div class="input-panel">
+    <table class="box-table" id="boxTable">
+      <thead>
+        <tr>
+          <th class="col-name">名称 / Name</th>
+          <th class="col-num">长 L (mm)</th>
+          <th class="col-num">宽 W (mm)</th>
+          <th class="col-num">高 H (mm)</th>
+          <th class="col-num">重量 / Weight (kg)</th>
+          <th class="col-num">数量 / Qty</th>
+          <th class="col-action"></th>
+        </tr>
+      </thead>
+      <tbody id="boxTableBody">
+        <tr data-idx="0">
+          <td><input type="text" class="b-name" value="A箱" placeholder="名称/Name"></td>
+          <td><input type="number" class="b-l" value="470" min="1"></td>
+          <td><input type="number" class="b-w" value="320" min="1"></td>
+          <td><input type="number" class="b-h" value="280" min="1"></td>
+          <td><input type="number" class="b-weight" value="15" min="0" step="0.1"></td>
+          <td><input type="number" class="b-qty" value="30" min="1"></td>
+          <td class="col-action"><button class="btn-danger del-row">&times;</button></td>
+        </tr>
+        <tr data-idx="1">
+          <td><input type="text" class="b-name" value="B箱" placeholder="名称/Name"></td>
+          <td><input type="number" class="b-l" value="530" min="1"></td>
+          <td><input type="number" class="b-w" value="345" min="1"></td>
+          <td><input type="number" class="b-h" value="300" min="1"></td>
+          <td><input type="number" class="b-weight" value="20" min="0" step="0.1"></td>
+          <td><input type="number" class="b-qty" value="3" min="1"></td>
+          <td class="col-action"><button class="btn-danger del-row">&times;</button></td>
+        </tr>
+        <tr data-idx="2">
+          <td><input type="text" class="b-name" value="C箱" placeholder="名称/Name"></td>
+          <td><input type="number" class="b-l" value="400" min="1"></td>
+          <td><input type="number" class="b-w" value="360" min="1"></td>
+          <td><input type="number" class="b-h" value="260" min="1"></td>
+          <td><input type="number" class="b-weight" value="12" min="0" step="0.1"></td>
+          <td><input type="number" class="b-qty" value="3" min="1"></td>
+          <td class="col-action"><button class="btn-danger del-row">&times;</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <button class="btn-add" id="addBoxRow">+ 添加 / Add Box</button>
+    <button class="btn-add" id="pasteImportBtn" style="margin-left:8px">📋 粘贴 / CSV 导入</button>
+    <!--PASTE_MODAL-->
+
+    <!-- 批量导入 (粘贴 / CSV) 浮层 -->
+    <div id="pasteModal" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:9999;display:none;overflow:auto;padding:20px">
+      <div style="background:#fff;max-width:980px;margin:0 auto;padding:22px 26px;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h3 style="margin:0;font-size:18px;color:#0f172a">📋 批量导入纸箱 / Paste or CSV Import</h3>
+          <button id="pasteCloseBtn" style="border:none;background:transparent;font-size:22px;cursor:pointer;color:#64748b">×</button>
+        </div>
+        <div style="font-size:13px;color:#334155;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 14px;margin-bottom:12px;line-height:1.6">
+          💡 在 Excel / WPS / 腾讯文档里选中整块规格表（含表头）复制，点一下下方输入框按 <b>Ctrl+V</b> 粘贴即可；或上传 CSV / TXT 文件。秒级识别，无需联网、无需模型。<br>
+          <span style="color:#64748b">表头支持：名称 / 长 / 宽 / 高 / 毛重 / 数量（中英文皆可）。无表头时按列顺序 <code>名称,长,宽,高,重量,数量</code> 解析。预览表每行都可手动修改。</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 150px;gap:12px;align-items:start;margin-bottom:12px">
+          <textarea id="pasteTextArea" placeholder="在此粘贴 (Ctrl+V) 从 Excel 复制的表格…&#10;例如：&#10;名称	长	宽	高	毛重	数量&#10;A箱	470	320	280	15	30&#10;B箱	530	345	300	20	3" style="width:100%;height:170px;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-family:monospace;font-size:12px;resize:vertical;line-height:1.5"></textarea>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <label for="pasteFileInput" style="background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;text-align:center;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600">📁 上传 CSV/TXT</label>
+            <input type="file" id="pasteFileInput" accept=".csv,.txt,text/csv,text/plain" style="display:none">
+            <button id="pasteParseBtn" style="padding:9px 12px;border:none;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px">🔍 解析预览</button>
+            <button id="pasteSampleBtn" style="padding:9px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer;font-size:13px">填入示例</button>
+          </div>
+        </div>
+        <div id="pasteHint" style="font-size:12px;color:#64748b;margin-bottom:8px"></div>
+        <div style="overflow:auto;border:1px solid #e2e8f0;border-radius:8px;max-height:320px">
+          <table id="pasteParsedTable" style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead>
+              <tr style="background:#f1f5f9">
+                <th style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;position:sticky;top:0;background:#f1f5f9">名称/Name</th>
+                <th style="padding:8px;border-bottom:1px solid #e2e8f0;position:sticky;top:0;background:#f1f5f9">长 L (mm)</th>
+                <th style="padding:8px;border-bottom:1px solid #e2e8f0;position:sticky;top:0;background:#f1f5f9">宽 W (mm)</th>
+                <th style="padding:8px;border-bottom:1px solid #e2e8f0;position:sticky;top:0;background:#f1f5f9">高 H (mm)</th>
+                <th style="padding:8px;border-bottom:1px solid #e2e8f0;position:sticky;top:0;background:#f1f5f9">毛重/kg</th>
+                <th style="padding:8px;border-bottom:1px solid #e2e8f0;position:sticky;top:0;background:#f1f5f9">数量</th>
+                <th style="padding:8px;border-bottom:1px solid #e2e8f0;position:sticky;top:0;background:#f1f5f9">操作</th>
+              </tr>
+            </thead>
+            <tbody id="pasteParsedBody"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end">
+          <button id="pasteCancelBtn" class="btn-secondary" style="padding:8px 18px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer">取消 / Cancel</button>
+          <button id="pasteApplyBtn" style="padding:8px 22px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:8px;cursor:pointer;font-weight:600">✅ 应用到主表格 / Apply</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 打托模式设置 -->
+    <div class="mode-settings" id="palletSettings">
+      <div class="input-group">
+        <label>托盘 / Pallet</label>
+        <select id="multiPalletType"><option value="auto">自动选择 / Auto</option><option value="both">对比两种 / Both</option><option value="1200">1200x1000</option><option value="1300">1300x1100</option></select>
+      </div>
+      <div class="input-group">
+        <label>容器 / Container Type</label>
+        <select id="multiContainerType"><option value="both">对比三种 / All</option><option value="small">小柜/20ft (2250mm)</option><option value="big">40尺大柜/40ft (2250mm)</option><option value="high">超高柜/40HC (2550mm)</option></select>
+      </div>
+      <div class="input-group"><label>托盘高度 / Pallet H (mm)</label><input type="number" id="multiPalletH" value="135" min="0"></div>
+      <div class="input-group"><label>层间间隔 / Gap (mm)</label><input type="number" id="multiLayerGap" value="15" min="0"></div>
+      <div class="input-group"><label>小柜限高 / 20ft Max H (mm)</label><input type="number" id="multiSmallMax" value="2250" min="1"></div>
+      <div class="input-group"><label>超高柜限高 / HC Max H (mm)</label><input type="number" id="multiHighMax" value="2550" min="1"></div>
+      <button class="btn-calc" id="calcMultiBtn">计算 / Calc</button>
+    </div>
+
+    <!-- 散箱摆柜模式设置 -->
+    <div class="mode-settings hidden" id="containerSettings">
+      <div class="input-group">
+        <label>装载来源 / Load from</label>
+        <select id="contLoadSource">
+          <option value="loose">散箱 / Loose boxes</option>
+          <option value="palletize">打托结果 / Palletize result</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>柜型 / Container</label>
+        <select id="contType"><option value="all">对比三种 / All</option><option value="20ft">20尺/20ft</option><option value="40ft">40尺/40ft</option><option value="40hc">40HC</option></select>
+      </div>
+      <div class="input-group"><label>层间间隔 / Gap (mm)</label><input type="number" id="contGap" value="0" min="0"></div>
+      <button class="btn-calc" id="calcContBtn">计算 / Calc</button>
+    </div>
+  </div>
+
+  <div id="multiError" class="error-box" style="display:none"></div>
+  <div id="multiResults"></div>
+
+  <div class="info-section" id="infoPallet">
+    <h3>打托说明 / Palletizing Info</h3>
+    <ul>
+      <li>输入多种纸箱尺寸及数量，自动分配到托盘层，剩余少量箱子自动合并到同一层<br><span class="li-en">Enter box dims &amp; qty, auto layer assignment, auto merge</span></li>
+      <li>托盘尺寸: 1200x1000mm / 1300x1100mm，托盘高度 135mm，层间间隔 15mm<br><span class="li-en">Pallet: 1200x1000 or 1300x1100mm, pallet H=135mm, gap=15mm</span></li>
+      <li>小柜堆码总高不超过 2250mm，超高柜不超过 2550mm（含托盘高度）<br><span class="li-en">Max 2250mm (20ft) / 2550mm (40ft HC), incl. pallet</span></li>
+      <li>自动按总体积最小选择最优托盘<br><span class="li-en">Auto-select pallet by min total volume</span></li>
+      <li>产品长×宽匹配托盘尺寸（如1200×1000）时自动识别为预打托，直接放地面，无需另加托盘<br><span class="li-en">Products matching pallet footprint (e.g. 1200×1000) are auto-detected as pre-pallets, placed on floor directly</span></li>
+      <li>两个预打托可摞叠: 2×高度 &le; 柜高时摞成一大托（如1100×2=2200 &le; 2550可摞; 1250×2=2500 &gt; 2250不可摞）<br><span class="li-en">Double-stack if 2×H &le; container height (1100→2200 OK; 1250→2500 over 20ft limit)</span></li>
+      <li>无法配对的预打托可放纸箱在上方，利用剩余高度，省去额外托盘<br><span class="li-en">Unpaired pre-pallets can have boxes stacked on top, saving extra pallets</span></li>
+      <li>例如: 3托1200×1000×1100 + 10箱480×430×410 → 2托摞叠 + 1托放纸箱 = 2个地面位<br><span class="li-en">e.g. 3 pallets 1100mm + 10 boxes → stack 2 + boxes on 3rd = 2 floor positions</span></li>
+      <li>剩余纸箱自动打新托盘，计算所需柜数、总重和体积<br><span class="li-en">Remaining boxes get new pallets, calc containers, weight &amp; volume</span></li>
+    </ul>
+  </div>
+  <div class="info-section hidden" id="infoContainer">
+    <h3>散箱说明 / Container Loading Info</h3>
+    <ul>
+      <li>纸箱直接装入集装箱，不打托盘<br><span class="li-en">Load boxes directly into container, no pallet</span></li>
+      <li>20尺小柜: 5890x2350x2250mm | 40尺大柜: 11980x2350x2350mm | 40尺超高柜: 11980x2350x2550mm<br><span class="li-en">20ft: 5890x2350x2250 | 40ft: 11980x2350x2350 | 40HC: 11980x2350x2550mm</span></li>
+      <li>用柜长/宽去除纸箱长/宽，自动找每层能放最多箱子的摆放方向<br><span class="li-en">Auto find best orientation per layer</span></li>
+      <li>柜高除以纸箱高算出可堆层数<br><span class="li-en">Container H / box H = max layers</span></li>
+      <li>剩余少量箱子自动尝试与其他箱型合并到同一层，减少柜数<br><span class="li-en">Auto merge remainders to reduce containers</span></li>
+      <li>选择「打托结果」装载来源：自动读取打托生成的托盘（1.2×1 / 1.3×1.1 米），按固定上限自动装柜<br><span class="li-en">Pick "打托结果": auto-load pallets from palletize, fixed capacity, auto next container</span></li>
+      <li>容量上限（单一种托盘）：20尺 10(1.2m)/8(1.3m) · 40尺 21/18 · 40HC 21/18，装满自动转下一柜，显示已用/可用容量<br><span class="li-en">Cap: 20ft 10/8 · 40ft 21/18 · 40HC 21/18; auto next when full; show used/available</span></li>
+    </ul>
+  </div>
+  </div>
+</div>
+
+<script>
+// ==================== 常量 ====================
+const PALLETS = [
+  { name: '1200x1000', length: 1200, width: 1000 },
+  { name: '1300x1100', length: 1300, width: 1100 }
+];
+const CONTAINERS = [
+  { name: '20尺/20ft', length: 5890, width: 2350, height: 2250 },
+  { name: '40尺/40ft', length: 11980, width: 2350, height: 2250 },
+  { name: '40HC', length: 11980, width: 2350, height: 2550 }
+];
+const TAG_COLORS = ['tag-a','tag-b','tag-c','tag-d'];
+
+// 自动检测预打托: 产品长×宽匹配托盘尺寸即为预打托 / Auto-detect pre-pallet by matching pallet footprint
+function isPrePallet(box) {
+  for (const p of PALLETS) {
+    if ((Math.abs(box.l - p.length) <= 30 && Math.abs(box.w - p.width) <= 30) ||
+        (Math.abs(box.l - p.width) <= 30 && Math.abs(box.w - p.length) <= 30)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// ==================== 当前模式 ====================
+let currentMode = 'pallet';
+
+// ==================== 工具函数 ====================
+function fillBlock(x, y, w, h, oL, oW, rotated) {
+  const positions = [];
+  const cols = Math.floor(w / oL);
+  const rows = Math.floor(h / oW);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      positions.push({ x: x + c * oL, y: y + r * oW, w: oL, h: oW, rotated });
+    }
+  }
+  return positions;
+}
+
+// ==================== 单种打包算法（打托用） ====================
+function findBestLayout(palletL, palletW, boxL, boxW) {
+  let best = { count: 0, positions: [], pattern: '无法放置/N/A' };
+  const tryLayout = (positions, pattern) => {
+    if (positions.length > best.count) {
+      best = { count: positions.length, positions: positions.slice(), pattern };
+    }
+  };
+
+  tryLayout(fillBlock(0, 0, palletL, palletW, boxL, boxW, false), '正向/Upright');
+  tryLayout(fillBlock(0, 0, palletL, palletW, boxW, boxL, true), '旋转/Rotated');
+
+  for (let n = 0; n <= Math.floor(palletL / boxL); n++) {
+    const L1 = n * boxL;
+    tryLayout([...fillBlock(0, 0, L1, palletW, boxL, boxW, false), ...fillBlock(L1, 0, palletL - L1, palletW, boxW, boxL, true)], '纵割 A+B/Col-split A+B');
+  }
+  for (let n = 0; n <= Math.floor(palletL / boxW); n++) {
+    const L1 = n * boxW;
+    tryLayout([...fillBlock(0, 0, L1, palletW, boxW, boxL, true), ...fillBlock(L1, 0, palletL - L1, palletW, boxL, boxW, false)], '纵割 B+A/Col-split B+A');
+  }
+  for (let n = 0; n <= Math.floor(palletW / boxW); n++) {
+    const W1 = n * boxW;
+    tryLayout([...fillBlock(0, 0, palletL, W1, boxL, boxW, false), ...fillBlock(0, W1, palletL, palletW - W1, boxW, boxL, true)], '横割 A+B/Row-split A+B');
+  }
+  for (let n = 0; n <= Math.floor(palletW / boxL); n++) {
+    const W1 = n * boxL;
+    tryLayout([...fillBlock(0, 0, palletL, W1, boxW, boxL, true), ...fillBlock(0, W1, palletL, palletW - W1, boxL, boxW, false)], '横割 B+A/Row-split B+A');
+  }
+
+  const cL = new Set(), cW = new Set();
+  for (let i = 0; i <= Math.floor(palletL / boxL); i++) cL.add(i * boxL);
+  for (let i = 0; i <= Math.floor(palletL / boxW); i++) cL.add(i * boxW);
+  for (let i = 0; i <= Math.floor(palletW / boxW); i++) cW.add(i * boxW);
+  for (let i = 0; i <= Math.floor(palletW / boxL); i++) cW.add(i * boxL);
+  for (const L1 of cL) {
+    for (const W1 of cW) {
+      tryLayout([...fillBlock(0, 0, L1, W1, boxL, boxW, false), ...fillBlock(L1, 0, palletL - L1, W1, boxW, boxL, true), ...fillBlock(0, W1, L1, palletW - W1, boxW, boxL, true), ...fillBlock(L1, W1, palletL - L1, palletW - W1, boxL, boxW, false)], '风车I/Pinwheel I');
+      tryLayout([...fillBlock(0, 0, L1, W1, boxW, boxL, true), ...fillBlock(L1, 0, palletL - L1, W1, boxL, boxW, false), ...fillBlock(0, W1, L1, palletW - W1, boxL, boxW, false), ...fillBlock(L1, W1, palletL - L1, palletW - W1, boxW, boxL, true)], '风车II/Pinwheel II');
+    }
+  }
+
+  for (let ra = 0; ra <= Math.floor(palletW / boxW); ra++) {
+    for (let rb = 0; rb <= Math.floor(palletW / boxL); rb++) {
+      if (ra + rb === 0) continue;
+      if (ra * boxW + rb * boxL > palletW) continue;
+      tryLayout([...fillBlock(0, 0, palletL, ra * boxW, boxL, boxW, false), ...fillBlock(0, ra * boxW, palletL, rb * boxL, boxW, boxL, true)], `交替行/Alt-row ${ra}+${rb}`);
+      tryLayout([...fillBlock(0, 0, palletL, rb * boxL, boxW, boxL, true), ...fillBlock(0, rb * boxL, palletL, ra * boxW, boxL, boxW, false)], `交替行/Alt-row ${rb}+${ra}`);
+    }
+  }
+
+  for (let ca = 0; ca <= Math.floor(palletL / boxL); ca++) {
+    for (let cb = 0; cb <= Math.floor(palletL / boxW); cb++) {
+      if (ca + cb === 0) continue;
+      if (ca * boxL + cb * boxW > palletL) continue;
+      tryLayout([...fillBlock(0, 0, ca * boxL, palletW, boxL, boxW, false), ...fillBlock(ca * boxL, 0, cb * boxW, palletW, boxW, boxL, true)], `交替列/Alt-col ${ca}+${cb}`);
+      tryLayout([...fillBlock(0, 0, cb * boxW, palletW, boxW, boxL, true), ...fillBlock(cb * boxW, 0, ca * boxL, palletW, boxL, boxW, false)], `交替列/Alt-col ${cb}+${ca}`);
+    }
+  }
+
+  return best;
+}
+
+// ==================== 混合一层算法（打托用） ====================
+function tryMixTwo(palletL, palletW, a, qtyA, b, qtyB) {
+  const tryIt = (pattern, pa, pb) => {
+    if (pa.length >= qtyA && pb.length >= qtyB) {
+      return { ok: true, pattern, posA: pa.slice(0, qtyA), posB: pb.slice(0, qtyB) };
+    }
+    return null;
+  };
+
+  for (let ca = 1; ca <= Math.floor(palletL / a.l); ca++) {
+    const wa = ca * a.l, rw = palletL - wa;
+    const res = tryIt('纵割/Col-split', fillBlock(0, 0, wa, palletW, a.l, a.w, false), fillBlock(wa, 0, rw, palletW, b.l, b.w, false));
+    if (res) return res;
+  }
+  for (let cb = 1; cb <= Math.floor(palletL / b.l); cb++) {
+    const wb = cb * b.l, rw = palletL - wb;
+    const res = tryIt('纵割/Col-split', fillBlock(wb, 0, rw, palletW, a.l, a.w, false), fillBlock(0, 0, wb, palletW, b.l, b.w, false));
+    if (res) return res;
+  }
+  for (let ra = 1; ra <= Math.floor(palletW / a.w); ra++) {
+    const ha = ra * a.w, rh = palletW - ha;
+    const res = tryIt('横割/Row-split', fillBlock(0, 0, palletL, ha, a.l, a.w, false), fillBlock(0, ha, palletL, rh, b.l, b.w, false));
+    if (res) return res;
+  }
+  for (let rb = 1; rb <= Math.floor(palletW / b.w); rb++) {
+    const hb = rb * b.w, rh = palletW - hb;
+    const res = tryIt('横割/Row-split', fillBlock(0, hb, palletL, rh, a.l, a.w, false), fillBlock(0, 0, palletL, hb, b.l, b.w, false));
+    if (res) return res;
+  }
+
+  const ar = { l: a.w, w: a.l };
+  for (let ca = 1; ca <= Math.floor(palletL / ar.l); ca++) {
+    const wa = ca * ar.l, rw = palletL - wa;
+    const res = tryIt('纵割(旋A)/Col-split(RotA)', fillBlock(0, 0, wa, palletW, ar.l, ar.w, true), fillBlock(wa, 0, rw, palletW, b.l, b.w, false));
+    if (res) return res;
+  }
+  for (let ra = 1; ra <= Math.floor(palletW / ar.w); ra++) {
+    const ha = ra * ar.w, rh = palletW - ha;
+    const res = tryIt('横割(旋A)/Row-split(RotA)', fillBlock(0, 0, palletL, ha, ar.l, ar.w, true), fillBlock(0, ha, palletL, rh, b.l, b.w, false));
+    if (res) return res;
+  }
+
+  const br = { l: b.w, w: b.l };
+  for (let cb = 1; cb <= Math.floor(palletL / br.l); cb++) {
+    const wb = cb * br.l, rw = palletL - wb;
+    const res = tryIt('纵割(旋B)/Col-split(RotB)', fillBlock(0, 0, wb, palletW, a.l, a.w, false), fillBlock(wb, 0, rw, palletW, br.l, br.w, true));
+    if (res) return res;
+  }
+  for (let rb = 1; rb <= Math.floor(palletW / br.w); rb++) {
+    const hb = rb * br.w, rh = palletW - hb;
+    const res = tryIt('横割(旋B)/Row-split(RotB)', fillBlock(0, hb, palletL, rh, a.l, a.w, false), fillBlock(0, 0, palletL, hb, br.l, br.w, true));
+    if (res) return res;
+  }
+
+  for (let ca = 1; ca <= Math.floor(palletL / ar.l); ca++) {
+    const wa = ca * ar.l, rw = palletL - wa;
+    const res = tryIt('全旋转/Both-Rot', fillBlock(0, 0, wa, palletW, ar.l, ar.w, true), fillBlock(wa, 0, rw, palletW, br.l, br.w, true));
+    if (res) return res;
+  }
+  for (let ra = 1; ra <= Math.floor(palletW / ar.w); ra++) {
+    const ha = ra * ar.w, rh = palletW - ha;
+    const res = tryIt('全旋转/Both-Rot', fillBlock(0, 0, palletL, ha, ar.l, ar.w, true), fillBlock(0, ha, palletL, rh, br.l, br.w, true));
+    if (res) return res;
+  }
+
+  return { ok: false };
+}
+
+// 阶梯型混合：一种箱子在下，另一种在上（允许宽度不同，左对齐）
+function tryStairMix(palletL, palletW, a, qtyA, b, qtyB) {
+  const tryArrange = (first, qtyFirst, second, qtySecond, firstIsA) => {
+    // 枚举first的所有矩形排列（行列组合）
+    for (let c1 = 1; c1 <= qtyFirst; c1++) {
+      const r1 = Math.ceil(qtyFirst / c1);
+      const w1 = c1 * first.l, h1 = r1 * first.w;
+      if (w1 > palletL || h1 > palletW) continue;
+
+      // first放在左下角
+      const pos1 = [];
+      for (let c = 0; c < c1 && pos1.length < qtyFirst; c++)
+        for (let r = 0; r < r1 && pos1.length < qtyFirst; r++)
+          pos1.push({ x: c * first.l, y: palletW - h1 + r * first.w, w: first.l, h: first.w, rotated: first.rot });
+
+      // second在上方剩余区域（整个托盘宽度）
+      const remH = palletW - h1;
+      const cols2 = Math.floor(palletL / second.l);
+      const rows2 = Math.floor(remH / second.w);
+      if (cols2 * rows2 >= qtySecond) {
+        const pos2 = [];
+        for (let c = 0; c < cols2 && pos2.length < qtySecond; c++)
+          for (let r = 0; r < rows2 && pos2.length < qtySecond; r++)
+            pos2.push({ x: c * second.l, y: r * second.w, w: second.l, h: second.w, rotated: second.rot });
+        return firstIsA
+          ? { ok: true, posA: pos1, posB: pos2, pattern: '阶梯下/Stair-Down' }
+          : { ok: true, posA: pos2, posB: pos1, pattern: '阶梯下/Stair-Down' };
+      }
+    }
+    return null;
+  };
+
+  const oas = [{ l: a.l, w: a.w, rot: false }, { l: a.w, w: a.l, rot: true }];
+  const obs = [{ l: b.l, w: b.w, rot: false }, { l: b.w, w: b.l, rot: true }];
+
+  for (const oa of oas) {
+    for (const ob of obs) {
+      let res = tryArrange(oa, qtyA, ob, qtyB, true);  // A在下，B在上
+      if (res) return res;
+      res = tryArrange(ob, qtyB, oa, qtyA, false);     // B在下，A在上
+      if (res) return res;
+    }
+  }
+  return { ok: false };
+}
+
+// 行混合排列：高箱决定行高，矮箱填充同一行空隙，剩余矮箱自开行
+function tryRowPack(palletL, palletW, a, qtyA, b, qtyB) {
+  const tryOrder = (tall, qtyTall, short, qtyShort, tallIsA) => {
+    const oTall = [{ l: tall.l, w: tall.w, rot: false }, { l: tall.w, w: tall.l, rot: true }];
+    const oShort = [{ l: short.l, w: short.w, rot: false }, { l: short.w, w: short.l, rot: true }];
+
+    for (const ot of oTall) {
+      const colsT = Math.floor(palletL / ot.l);
+      if (colsT === 0) continue;
+      const tRows = Math.ceil(qtyTall / colsT);
+      const lastTRowBoxes = qtyTall % colsT || colsT;
+      const tH = tRows * ot.w;
+      if (tH > palletW) continue;
+
+      for (const os of oShort) {
+        const colsS = Math.floor(palletL / os.l);
+        if (colsS === 0) continue;
+        // 高箱末尾行空隙中能放几个矮箱
+        const gap = palletL - lastTRowBoxes * ot.l;
+        const sInLastTRow = Math.min(qtyShort, Math.floor(gap / os.l));
+        const remainingS = qtyShort - sInLastTRow;
+        const sOwnRows = Math.ceil(remainingS / colsS);
+        const sOwnH = sOwnRows * os.w;
+        if (tH + sOwnH > palletW) continue;
+
+        // 构建位置
+        const posT = [], posS = [];
+        // 高箱：满行
+        for (let r = 0; r < tRows - 1; r++)
+          for (let c = 0; c < colsT; c++)
+            posT.push({ x: c * ot.l, y: r * ot.w, w: ot.l, h: ot.w, rotated: ot.rot });
+        // 高箱末尾行
+        const lastY = (tRows - 1) * ot.w;
+        // 高箱末尾行（允许矮箱在同行的实际占用向下延伸，max(ot.w, os.w)）
+        for (let c = 0; c < lastTRowBoxes; c++)
+          posT.push({ x: c * ot.l, y: lastY, w: ot.l, h: ot.w, rotated: ot.rot });
+        // 矮箱填入高箱末尾行空隙 — y 起点需保证矮箱底部不超出 palletW
+        const sRowH = Math.max(ot.w, os.w);
+        if (lastY + sRowH > palletW) continue;
+        for (let c = 0; c < sInLastTRow; c++)
+          posS.push({ x: lastTRowBoxes * ot.l + c * os.l, y: lastY, w: os.l, h: os.w, rotated: os.rot });
+        // 矮箱自开行 — 起始 y 必须从 lastY + sRowH 开始（确保不与上方箱体重叠）
+        const sStartY = lastY + sRowH;
+        for (let r = 0; r < sOwnRows && posS.length < qtyShort; r++)
+          for (let c = 0; c < colsS && posS.length < qtyShort; c++)
+            posS.push({ x: c * os.l, y: sStartY + r * os.w, w: os.l, h: os.w, rotated: os.rot });
+
+        return tallIsA
+          ? { ok: true, posA: posT, posB: posS, pattern: '行混/Row-Mix' }
+          : { ok: true, posA: posS, posB: posT, pattern: '行混/Row-Mix' };
+      }
+    }
+    return null;
+  };
+
+  let res = tryOrder(b, qtyB, a, qtyA, false);  // B高→决定行高
+  if (res) return res;
+  res = tryOrder(a, qtyA, b, qtyB, true);       // A高→决定行高
+  if (res) return res;
+  return { ok: false };
+}
+
+// ==================== 散箱摆柜算法 ====================
+// 计算单种纸箱在集装箱内的最佳每层摆放
+function calcContainerPerLayer(contL, contW, boxL, boxW) {
+  const n1 = Math.floor(contL / boxL) * Math.floor(contW / boxW);
+  const cols1 = Math.floor(contL / boxL), rows1 = Math.floor(contW / boxW);
+  const n2 = Math.floor(contL / boxW) * Math.floor(contW / boxL);
+  const cols2 = Math.floor(contL / boxW), rows2 = Math.floor(contW / boxL);
+  if (n1 >= n2) return { count: n1, rotated: false, cols: cols1, rows: rows1 };
+  else return { count: n2, rotated: true, cols: cols2, rows: rows2 };
+}
+
+// 计算可堆层数
+function calcContainerLayers(contH, boxH, gap) {
+  return Math.max(0, Math.floor((contH + gap) / (boxH + gap)));
+}
+
+// 散箱混合层追加: 在已有混合层空闲区域塞入更多箱子(网格扫描法)
+function tryAddToMixedLayer(contL, contW, existingPositions, newBox, qty) {
+  const RES = 10; // 10mm网格精度
+  const GX = Math.ceil(contL / RES);
+  const GY = Math.ceil(contW / RES);
+  const grid = Array.from({ length: GX }, () => Array(GY).fill(false));
+  for (const pos of existingPositions) {
+    const x1 = Math.floor(pos.x / RES), y1 = Math.floor(pos.y / RES);
+    const x2 = Math.min(GX, Math.ceil((pos.x + pos.w) / RES));
+    const y2 = Math.min(GY, Math.ceil((pos.y + pos.h) / RES));
+    for (let x = x1; x < x2; x++)
+      for (let y = y1; y < y2; y++)
+        grid[x][y] = true;
+  }
+  const orientations = [
+    { l: newBox.l, w: newBox.w, rot: false },
+    { l: newBox.w, w: newBox.l, rot: true }
+  ];
+  for (const o of orientations) {
+    const bx = Math.ceil(o.l / RES), by = Math.ceil(o.w / RES);
+    const positions = [];
+    for (let gy = 0; gy <= GY - by && positions.length < qty; gy++) {
+      for (let gx = 0; gx <= GX - bx && positions.length < qty; gx++) {
+        let free = true;
+        for (let dx = 0; dx < bx && free; dx++)
+          for (let dy = 0; dy < by && free; dy++)
+            if (grid[gx + dx][gy + dy]) free = false;
+        if (free) {
+          positions.push({ x: gx * RES, y: gy * RES, w: o.l, h: o.w, rotated: o.rot });
+          for (let dx = 0; dx < bx; dx++)
+            for (let dy = 0; dy < by; dy++)
+              grid[gx + dx][gy + dy] = true;
+        }
+      }
+    }
+    if (positions.length >= qty) return { ok: true, positions };
+  }
+  return { ok: false };
+}
+
+// 部分塞入扫描: 在已有层的空位里尽可能多地放入 newBox(允许少于 qty)。
+// 两个朝向各用独立的 grid 副本, 取能放入数量最多的方案。
+// 返回 { ok: 是否至少放入1个, positions, count: 实际放入数量 }。
+function scanFreeSlots(contL, contW, existingPositions, newBox, qty) {
+  const RES = 10;
+  const GX = Math.ceil(contL / RES), GY = Math.ceil(contW / RES);
+  const baseGrid = Array.from({ length: GX }, () => Array(GY).fill(false));
+  const markGrid = (grid, p) => {
+    const x1 = Math.floor(p.x / RES), y1 = Math.floor(p.y / RES);
+    const x2 = Math.min(GX, Math.ceil((p.x + p.w) / RES));
+    const y2 = Math.min(GY, Math.ceil((p.y + p.h) / RES));
+    for (let x = x1; x < x2; x++) for (let y = y1; y < y2; y++) grid[x][y] = true;
+  };
+  for (const p of existingPositions) markGrid(baseGrid, p);
+  const orientations = [
+    { l: newBox.l, w: newBox.w, rot: false },
+    { l: newBox.w, w: newBox.l, rot: true }
+  ];
+  let best = { positions: [], count: 0 };
+  for (const o of orientations) {
+    const grid = baseGrid.map(row => row.slice()); // 每个朝向独立副本, 互不干扰
+    const bx = Math.ceil(o.l / RES), by = Math.ceil(o.w / RES);
+    if (bx > GX || by > GY) continue;
+    const positions = [];
+    for (let gy = 0; gy <= GY - by && positions.length < qty; gy++) {
+      for (let gx = 0; gx <= GX - bx && positions.length < qty; gx++) {
+        let free = true;
+        for (let dx = 0; dx < bx && free; dx++) {
+          for (let dy = 0; dy < by; dy++) { if (grid[gx + dx][gy + dy]) { free = false; break; } }
+        }
+        if (free) {
+          const pos = { x: gx * RES, y: gy * RES, w: o.l, h: o.w, rotated: o.rot };
+          positions.push(pos);
+          markGrid(grid, pos);
+        }
+      }
+    }
+    if (positions.length > best.count) best = { positions, count: positions.length };
+  }
+  return { ok: best.count > 0, positions: best.positions, count: best.count };
+}
+
+// 获取某层所有箱子的位置
+function getLayerPositions(layer) {
+  return layer.boxes.reduce((arr, box) => {
+    if (box.layout && box.layout.positions) return arr.concat(box.layout.positions);
+    return arr;
+  }, []);
+}
+
+// ==================== 矮箱双层叠放嵌入 ====================
+// 思路: 若"矮箱层高 × 2 <= 宿主层高", 则两个矮箱可上下叠成一摞(记为 stack:2),
+// 占用一个平面位置, 塞进宿主层(高箱未满层)的空位, 从而消掉矮箱层、降低堆高。
+// 例: 纸箱2高270, 270×2=540 <= 纸箱1高553 -> 两摞纸箱2叠放可嵌入纸箱1层。
+// 返回 true 表示 layers 被修改。
+function tryStackShortIntoLayers(layers, contL, contW) {
+  const RES = 10;
+  const GX = Math.ceil(contL / RES), GY = Math.ceil(contW / RES);
+  const buildGrid = () => Array.from({ length: GX }, () => Array(GY).fill(false));
+  const markPos = (grid, p) => {
+    const x1 = Math.floor(p.x / RES), y1 = Math.floor(p.y / RES);
+    const x2 = Math.min(GX, Math.ceil((p.x + p.w) / RES));
+    const y2 = Math.min(GY, Math.ceil((p.y + p.h) / RES));
+    for (let x = x1; x < x2; x++) for (let y = y1; y < y2; y++) grid[x][y] = true;
+  };
+  // 在网格空位里放置一种箱型, 返回位置数组(可带 stack 字段)。limit 限制数量。
+  const scanPlace = (grid, box, limit, stack) => {
+    const out = [];
+    const orientations = [{ l: box.l, w: box.w, rot: false }, { l: box.w, w: box.l, rot: true }];
+    for (const o of orientations) {
+      const bx = Math.ceil(o.l / RES), by = Math.ceil(o.w / RES);
+      if (bx > GX || by > GY) continue;
+      for (let gy = 0; gy <= GY - by && out.length < limit; gy++) {
+        for (let gx = 0; gx <= GX - bx && out.length < limit; gx++) {
+          let free = true;
+          for (let dx = 0; dx < bx && free; dx++) {
+            for (let dy = 0; dy < by; dy++) { if (grid[gx + dx][gy + dy]) { free = false; break; } }
+          }
+          if (free) {
+            const p = { x: gx * RES, y: gy * RES, w: o.l, h: o.w, rotated: o.rot };
+            if (stack > 1) p.stack = stack;
+            out.push(p);
+            markPos(grid, p);
+          }
+        }
+      }
+    }
+    return out;
+  };
+  // 层内箱子实际高度(取最矮, 用于判定矮箱层)
+  const minBoxH = L => Math.min(...L.boxes.map(b => b.h || L.height));
+  let changed = false;
+
+  // 宿主层: 单一箱型且高度较高; 矮箱层: 单一箱型、高度为其约一半
+  for (const host of layers) {
+    if (host.boxes.length !== 1 || !host.boxes[0].layout || !host.boxes[0].layout.positions) continue;
+    const hb = host.boxes[0];
+    const hostH = hb.h || host.height;
+    const hostPos = hb.layout.positions.slice();
+    // 已被上层占用(叠放)的宿主不再作为宿主
+    if (hb.stackedInto) continue;
+
+    // 找出所有可叠放入该宿主的矮箱层(独立层)
+    for (let si = layers.length - 1; si >= 0; si--) {
+      const short = layers[si];
+      if (short === host || short.boxes.length !== 1) continue;
+      const sb = short.boxes[0];
+      const shortH = sb.h || short.height;
+      const stacks = Math.floor(hostH / shortH); // 一摞能叠几个
+      if (stacks < 2) continue;                    // 至少叠2个才有意义
+      // 矮箱每层数量需 >= stacks 才能整摞
+      if (sb.qty < stacks) continue;
+
+      // 联合排样: 先放宿主原有位置, 再在空位塞矮箱摞
+      const grid = buildGrid();
+      for (const p of hostPos) markPos(grid, p);
+      const needStacks = Math.floor(sb.qty / stacks);
+      const placed = scanPlace(grid, { l: sb.l, w: sb.w }, needStacks, stacks);
+      if (placed.length === 0) continue;
+
+      const movedQty = placed.length * stacks;
+      // 把叠放位置加入宿主层(作为新 box 条目), qty = 平面位置数(渲染按 stack 显示真实箱数)
+      host.boxes.push({
+        name: sb.name, l: sb.l, w: sb.w, qty: placed.length, h: sb.h, tagIdx: sb.tagIdx,
+        layout: { count: placed.length, positions: placed, pattern: `叠放${stacks}层/Stack×${stacks}`, rotated: false, cols: 0, rows: 0 },
+        isStacked: true, stack: stacks
+      });
+      // 更新矮箱层剩余数量
+      sb.qty -= movedQty;
+      if (sb.qty <= 0) {
+        layers.splice(si, 1);
+      } else {
+        // 剩余矮箱重排其 positions(只保留前 sb.qty 个)
+        if (sb.layout && sb.layout.positions) {
+          sb.layout.positions = sb.layout.positions.slice(0, sb.qty);
+          sb.layout.count = sb.qty;
+        }
+      }
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// 3-way+ 多箱型重排: 用网格扫描法把多种箱型放置到同一层
+// 用于合并 L_mixed + L_single 这种情况 (例如 C+A 和 B 合并为 C+A+B)
+function tryRepackMultiple(contL, contW, allBoxes) {
+  // allBoxes: [{l, w, qty, tagIdx}, ...]
+  const RES = 10; // 10mm网格精度
+  const GX = Math.ceil(contL / RES);
+  const GY = Math.ceil(contW / RES);
+  const grid = Array.from({ length: GX }, () => Array(GY).fill(false));
+  const positions = [];
+
+  // 按"大箱优先"排序 - 大箱先放更难放置
+  const sortedBoxes = [...allBoxes].sort((a, b) => (b.l * b.w) - (a.l * a.w));
+
+  for (const b of sortedBoxes) {
+    for (let q = 0; q < b.qty; q++) {
+      // 优先 normal 朝向: 找最优 normal 位置; 找不到再尝试 rotated
+      let best = null;
+      const tryOrient = (o) => {
+        const bx = Math.ceil(o.l / RES), by = Math.ceil(o.w / RES);
+        for (let gy = 0; gy <= GY - by; gy++) {
+          for (let gx = 0; gx <= GX - bx; gx++) {
+            let free = true;
+            for (let dx = 0; dx < bx && free; dx++) {
+              for (let dy = 0; dy < by && free; dy++) {
+                if (grid[gx + dx][gy + dy]) { free = false; break; }
+              }
+              if (!free) break;
+            }
+            if (free) {
+              if (!best || gy < best.gy || (gy === best.gy && gx < best.gx)) {
+                best = { gx, gy, l: o.l, w: o.w, rot: o.rot };
+              }
+              break; // 这一行已找到位置
+            }
+          }
+          if (best && best.gy === gy) break; // 找到最底行位置
+        }
+      };
+      tryOrient({ l: b.l, w: b.w, rot: false });  // normal 优先
+      if (!best) tryOrient({ l: b.w, w: b.l, rot: true });  // fallback to rotated
+
+      if (!best) return { ok: false };
+      positions.push({ x: best.gx * RES, y: best.gy * RES, w: best.l, h: best.w, rotated: best.rot, tagIdx: b.tagIdx });
+      const bx = Math.ceil(best.l / RES), by = Math.ceil(best.w / RES);
+      for (let dx = 0; dx < bx; dx++)
+        for (let dy = 0; dy < by; dy++)
+          grid[best.gx + dx][best.gy + dy] = true;
+    }
+  }
+  return { ok: true, positions };
+}
+
+// 全量重排: 把所有箱子按高度降序逐层重排，每层尽量混合多种箱型
+// allBoxes: [{ l, w, h, qty, name, tagIdx }]
+// 返回: [{ height, boxes: [{ name, l, w, qty, h, tagIdx, layout }] }]
+function repackAll(palletL, palletW, allBoxes) {
+  const sorted = [...allBoxes].filter(b => b.qty > 0).sort((a, b) => b.h - a.h);
+  const remaining = sorted.map(b => ({ ...b }));
+  const newLayers = [];
+
+  let safety = 100;
+  while (remaining.some(b => b.qty > 0) && safety-- > 0) {
+    const avail = remaining.filter(b => b.qty > 0);
+    if (avail.length === 0) break;
+
+    // 主体箱 = 最高的（重在下）
+    const mainBox = avail[0];
+    const mainLayout = findBestLayout(palletL, palletW, mainBox.l, mainBox.w);
+    const mainPerLayer = Math.min(mainBox.qty, mainLayout.count);
+
+    // 尝试混合: 主体 + 其他剩余箱型全部
+    const boxesForLayer = avail.map(b => ({ l: b.l, w: b.w, qty: b.qty, tagIdx: b.tagIdx }));
+    const result = tryRepackMultiple(palletL, palletW, boxesForLayer);
+
+    if (result.ok) {
+      // 全部放入一层
+      const boxesByTag = {};
+      for (const b of avail) boxesByTag[b.tagIdx] = { box: b, positions: [] };
+      for (const p of result.positions) {
+        if (boxesByTag[p.tagIdx]) boxesByTag[p.tagIdx].positions.push(p);
+      }
+      const layerBoxes = [];
+      let layerH = 0;
+      for (const tagIdx in boxesByTag) {
+        const { box, positions: ps } = boxesByTag[tagIdx];
+        if (ps.length > 0) {
+          layerBoxes.push({
+            name: box.name, l: box.l, w: box.w, qty: ps.length, h: box.h, tagIdx: parseInt(tagIdx),
+            layout: { count: ps.length, positions: ps, pattern: '全量重排/Full-Repack', rotated: false, cols: 0, rows: 0 }
+          });
+          layerH = Math.max(layerH, box.h);
+          remaining.find(b => b.tagIdx === parseInt(tagIdx)).qty -= ps.length;
+        }
+      }
+      if (layerBoxes.length > 0) newLayers.push({ height: layerH, boxes: layerBoxes });
+      else break;
+    } else {
+      // 混合失败, 放纯主体层
+      const trimmed = { ...mainLayout, positions: mainLayout.positions.slice(0, mainPerLayer), count: mainPerLayer };
+      newLayers.push({
+        height: mainBox.h,
+        boxes: [{ name: mainBox.name, l: mainBox.l, w: mainBox.w, qty: mainPerLayer, h: mainBox.h, tagIdx: mainBox.tagIdx, layout: trimmed }]
+      });
+      mainBox.qty -= mainPerLayer;
+    }
+  }
+  return newLayers;
+}
+
+// 混合托盘合并: 把小托盘结果的最后 K 个托盘重排到 1 个大托盘
+// 尝试 K=2,3,... 选总体积最小的方案
+function tryMixedMerge(smallResult, bigPallet, palletH, gap, maxH) {
+  const palletLayers = smallResult.palletLayers;
+  if (palletLayers.length < 2) return null;
+
+  let bestMerge = null;
+  const maxK = Math.min(palletLayers.length, 4);
+
+  for (let K = 2; K <= maxK; K++) {
+    // 收集最后 K 个托盘的所有箱子
+    const allBoxesByTag = {};
+    for (let pi = palletLayers.length - K; pi < palletLayers.length; pi++) {
+      for (const layer of palletLayers[pi]) {
+        for (const lb of layer.boxes) {
+          if (!allBoxesByTag[lb.tagIdx]) {
+            const orig = smallResult.boxInfos.find(b => b.tagIdx === lb.tagIdx);
+            allBoxesByTag[lb.tagIdx] = { l: lb.l, w: lb.w, h: orig ? orig.h : layer.height, qty: 0, name: lb.name, tagIdx: lb.tagIdx };
+          }
+          allBoxesByTag[lb.tagIdx].qty += lb.qty;
+        }
+      }
+    }
+
+    // 用 repackAll 在大托盘上重排
+    const repacked = repackAll(bigPallet.length, bigPallet.width, Object.values(allBoxesByTag));
+    if (repacked.length === 0) continue;
+
+    // 检查高度
+    let mergedH = palletH;
+    for (let i = 0; i < repacked.length; i++) {
+      mergedH += repacked[i].height;
+      if (i < repacked.length - 1) mergedH += gap;
+    }
+    if (mergedH > maxH) continue;
+
+    // 构建合并后的 palletLayers + palletDims
+    const newPalletLayers = palletLayers.slice(0, palletLayers.length - K).concat([repacked]);
+    const newPalletDims = [];
+    for (let i = 0; i < palletLayers.length - K; i++) {
+      newPalletDims.push({ length: smallResult.pallet.length, width: smallResult.pallet.width });
+    }
+    newPalletDims.push({ length: bigPallet.length, width: bigPallet.width });
+
+    // 必须比原始托数少才有意义
+    if (newPalletLayers.length >= palletLayers.length) continue;
+
+    // 计算总体积
+    let totalVol = 0;
+    for (let i = 0; i < newPalletLayers.length; i++) {
+      let pH = palletH;
+      for (let j = 0; j < newPalletLayers[i].length; j++) {
+        pH += newPalletLayers[i][j].height;
+        if (j < newPalletLayers[i].length - 1) pH += gap;
+      }
+      totalVol += newPalletDims[i].length * newPalletDims[i].width * pH;
+    }
+    totalVol /= 1e9;
+
+    if (!bestMerge || newPalletLayers.length < bestMerge.palletLayers.length ||
+        (newPalletLayers.length === bestMerge.palletLayers.length && totalVol < bestMerge.totalVolumeM3)) {
+      bestMerge = { palletLayers: newPalletLayers, palletDims: newPalletDims, totalVolumeM3: totalVol, palletCount: newPalletLayers.length };
+    }
+  }
+
+  return bestMerge;
+}
+
+// 散箱混合摆柜算法: 尝试两种纸箱在同一层摆放
+function tryContainerMix(contL, contW, a, qtyA, b, qtyB) {
+  const orientations = (box) => [
+    { l: box.l, w: box.w, rot: false },
+    { l: box.w, w: box.l, rot: true }
+  ];
+  const trySplit = (first, q1, second, q2, dir) => {
+    for (const fo of orientations(first)) {
+      for (const so of orientations(second)) {
+        if (dir === 'len') {
+          const rows1 = Math.floor(contW / fo.w);
+          if (rows1 === 0) continue;
+          const cols1Needed = Math.ceil(q1 / rows1);
+          const len1Used = cols1Needed * fo.l;
+          if (len1Used > contL) continue;
+          const remL = contL - len1Used;
+          if (remL < so.l) continue;
+          const rows2 = Math.floor(contW / so.w);
+          if (rows2 === 0) continue;
+          const cols2 = Math.floor(remL / so.l);
+          if (cols2 * rows2 < q2) continue;
+          const pos1 = [], pos2 = [];
+          for (let c = 0; c < cols1Needed && pos1.length < q1; c++)
+            for (let r = 0; r < rows1 && pos1.length < q1; r++)
+              pos1.push({ x: c * fo.l, y: r * fo.w, w: fo.l, h: fo.w, rotated: fo.rot });
+          for (let c = 0; c < cols2 && pos2.length < q2; c++)
+            for (let r = 0; r < rows2 && pos2.length < q2; r++)
+              pos2.push({ x: len1Used + c * so.l, y: r * so.w, w: so.l, h: so.w, rotated: so.rot });
+          return { ok: true, posA: pos1, posB: pos2, pattern: '纵割/Col-split' };
+        } else {
+          const cols1 = Math.floor(contL / fo.l);
+          if (cols1 === 0) continue;
+          const rows1Needed = Math.ceil(q1 / cols1);
+          const wid1Used = rows1Needed * fo.w;
+          if (wid1Used > contW) continue;
+          const remW = contW - wid1Used;
+          if (remW < so.w) continue;
+          const cols2 = Math.floor(contL / so.l);
+          if (cols2 === 0) continue;
+          const rows2 = Math.floor(remW / so.w);
+          if (cols2 * rows2 < q2) continue;
+          const pos1 = [], pos2 = [];
+          for (let r = 0; r < rows1Needed && pos1.length < q1; r++)
+            for (let c = 0; c < cols1 && pos1.length < q1; c++)
+              pos1.push({ x: c * fo.l, y: r * fo.w, w: fo.l, h: fo.w, rotated: fo.rot });
+          for (let r = 0; r < rows2 && pos2.length < q2; r++)
+            for (let c = 0; c < cols2 && pos2.length < q2; c++)
+              pos2.push({ x: c * so.l, y: wid1Used + r * so.w, w: so.l, h: so.w, rotated: so.rot });
+          return { ok: true, posA: pos1, posB: pos2, pattern: '横割/Row-split' };
+        }
+      }
+    }
+    return null;
+  };
+  let res = trySplit(a, qtyA, b, qtyB, 'len') || trySplit(a, qtyA, b, qtyB, 'wid');
+  if (res) return res;
+  res = trySplit(b, qtyB, a, qtyA, 'len') || trySplit(b, qtyB, a, qtyA, 'wid');
+  if (res) return { ok: true, posA: res.posB, posB: res.posA, pattern: res.pattern };
+  return { ok: false };
+}
+
+// ==================== 托盘切分模拟（供散箱回填评估与正式切分共用） ====================
+function splitLayersIntoPallets(layersArr, palletH, gap, maxH) {
+  const pls = [];
+  let curH = palletH, cur = [];
+  for (const layer of layersArr) {
+    const addH = layer.height + (cur.length > 0 ? gap : 0);
+    if (curH + addH > maxH && cur.length > 0) {
+      pls.push(cur);
+      cur = [layer];
+      curH = palletH + layer.height;
+    } else {
+      cur.push(layer);
+      curH += addH;
+    }
+  }
+  if (cur.length > 0) pls.push(cur);
+  return pls;
+}
+
+function splitPalletVolume(pls, palletL, palletW, palletH, gap) {
+  let v = 0;
+  for (const p of pls) {
+    let h = palletH;
+    for (let i = 0; i < p.length; i++) {
+      h += p[i].height;
+      if (i < p.length - 1) h += gap;
+    }
+    v += palletL * palletW * h;
+  }
+  return v / 1e9;
+}
+
+// ==================== 打托模式计算 ====================
+function calculateMulti() {
+  const boxes = readBoxes();
+  if (!boxes) return;
+
+  try {
+  const palletType = document.getElementById('multiPalletType').value;
+  const containerType = document.getElementById('multiContainerType').value;
+  const palletH = parseFloat(document.getElementById('multiPalletH').value) || 135;
+  const gap = parseFloat(document.getElementById('multiLayerGap').value) || 15;
+  const smallMax = parseFloat(document.getElementById('multiSmallMax').value) || 2250;
+  const highMax = parseFloat(document.getElementById('multiHighMax').value) || 2550;
+
+  const containers = [];
+  if (containerType === 'both' || containerType === 'small') containers.push({ name: '小柜/20ft', maxHeight: smallMax, length: 5890, width: 2350, height: smallMax });
+  if (containerType === 'both' || containerType === 'big')   containers.push({ name: '40尺大柜/40ft', maxHeight: smallMax, length: 11980, width: 2350, height: smallMax });
+  if (containerType === 'both' || containerType === 'high') containers.push({ name: '超高柜/HC', maxHeight: highMax, length: 11980, width: 2350, height: highMax });
+
+  // 自动检测预打托: 有产品尺寸匹配托盘时走预打托逻辑 / Auto-detect pre-pallet by dimensions
+  const hasPrePallet = boxes.some(b => isPrePallet(b));
+  if (hasPrePallet) {
+    runPrePalletCalc(boxes, palletType, containers, palletH, gap);
+    return;
+  }
+
+  let pallets = [];
+  if (palletType === 'both' || palletType === 'auto') pallets = PALLETS.slice();
+  else if (palletType === '1200') pallets = [PALLETS[0]];
+  else if (palletType === '1300') pallets = [PALLETS[1]];
+
+  const allResults = [];
+  for (const pallet of pallets) {
+    for (const container of containers) {
+      const boxInfos = boxes.map(box => {
+        const layout = findBestLayout(pallet.length, pallet.width, box.l, box.w);
+        const perLayer = layout.count;
+        const fullLayers = Math.floor(box.qty / perLayer);
+        const remainder = box.qty % perLayer;
+        return { ...box, layout, perLayer, fullLayers, remainder };
+      });
+
+      let layers = [];
+      // 按重量降序排列，重的在下层 / Sort by weight desc, heavy boxes at bottom
+      const sortedByWeight = [...boxInfos].sort((a, b) => b.weight - a.weight);
+      for (const info of sortedByWeight) {
+        for (let i = 0; i < info.fullLayers; i++) {
+          layers.push({
+            height: info.h,
+            boxes: [{ name: info.name, l: info.l, w: info.w, qty: info.perLayer, layout: info.layout, tagIdx: info.tagIdx }]
+          });
+        }
+      }
+
+      const remainders = boxInfos.filter(b => b.remainder > 0).sort((a, b) => b.weight - a.weight);
+      if (remainders.length <= 1) {
+        for (const r of remainders) {
+          const trimmed = { ...r.layout, positions: r.layout.positions.slice(0, r.remainder), count: r.remainder };
+          layers.push({ height: r.h, boxes: [{ name: r.name, l: r.l, w: r.w, qty: r.remainder, layout: trimmed, tagIdx: r.tagIdx }] });
+        }
+      } else {
+        const used = new Set();
+        for (let i = 0; i < remainders.length; i++) {
+          if (used.has(i)) continue;
+          const a = remainders[i];
+          let merged = false;
+          for (let j = i + 1; j < remainders.length; j++) {
+            if (used.has(j)) continue;
+            const b = remainders[j];
+            let mix = tryMixTwo(pallet.length, pallet.width, a, a.remainder, b, b.remainder);
+            if (!mix.ok) mix = tryMixTwo(pallet.width, pallet.length, a, a.remainder, b, b.remainder);
+            if (!mix.ok) mix = tryStairMix(pallet.length, pallet.width, a, a.remainder, b, b.remainder);
+            if (!mix.ok) mix = tryStairMix(pallet.width, pallet.length, a, a.remainder, b, b.remainder);
+            if (!mix.ok) mix = tryRowPack(pallet.length, pallet.width, a, a.remainder, b, b.remainder);
+            if (!mix.ok) mix = tryRowPack(pallet.width, pallet.length, a, a.remainder, b, b.remainder);
+            if (mix.ok) {
+              // 边界校验: 防止混合算法位置超出托盘
+              let actualL = 0, actualW = 0;
+              for (const p of [...mix.posA, ...mix.posB]) {
+                if (p.x + p.w > actualL) actualL = p.x + p.w;
+                if (p.y + p.h > actualW) actualW = p.y + p.h;
+              }
+              if (actualL <= pallet.length && actualW <= pallet.width && mix.posA.length >= a.remainder && mix.posB.length >= b.remainder) {
+                layers.push({
+                  height: Math.max(a.h, b.h),
+                  boxes: [
+                    { name: a.name, l: a.l, w: a.w, qty: a.remainder, layout: { count: mix.posA.length, positions: mix.posA, pattern: mix.pattern }, tagIdx: a.tagIdx },
+                    { name: b.name, l: b.l, w: b.w, qty: b.remainder, layout: { count: mix.posB.length, positions: mix.posB, pattern: mix.pattern }, tagIdx: b.tagIdx }
+                  ]
+                });
+                used.add(i); used.add(j); merged = true; break;
+              }
+              mix.ok = false; // 越界则回退
+            }
+          }
+          if (!merged) {
+            // 截取前 remainder 个 positions 避免 SVG 显示超出数量
+            const trimmed = { ...a.layout, positions: a.layout.positions.slice(0, a.remainder), count: a.remainder };
+            layers.push({ height: a.h, boxes: [{ name: a.name, l: a.l, w: a.w, qty: a.remainder, layout: trimmed, tagIdx: a.tagIdx }] });
+            used.add(i);
+          }
+        }
+      }
+
+      // 步骤 4: 后处理合并所有层 (例如 L_mixed + L_single → 3-way 重排)
+      for (let attempt = 0; attempt < 5; attempt++) {
+        let anyMerged = false;
+        for (let i = 0; i < layers.length; i++) {
+          if (!layers[i]) continue;
+          for (let j = i + 1; j < layers.length; j++) {
+            if (!layers[j]) continue;
+            const l1 = layers[i], l2 = layers[j];
+            let mergedOk = false;
+
+            // 4a. 两个单箱层 → tryMixTwo / tryStairMix / tryRowPack
+            if (l1.boxes.length === 1 && l2.boxes.length === 1) {
+              const b1 = l1.boxes[0], b2 = l2.boxes[0];
+              let mix = tryMixTwo(pallet.length, pallet.width, { l: b1.l, w: b1.w, h: b1.h }, b1.qty, { l: b2.l, w: b2.w, h: b2.h }, b2.qty);
+              if (!mix.ok) mix = tryMixTwo(pallet.width, pallet.length, { l: b1.l, w: b1.w, h: b1.h }, b1.qty, { l: b2.l, w: b2.w, h: b2.h }, b2.qty);
+              if (!mix.ok) mix = tryStairMix(pallet.length, pallet.width, { l: b1.l, w: b1.w, h: b1.h }, b1.qty, { l: b2.l, w: b2.w, h: b2.h }, b2.qty);
+              if (!mix.ok) mix = tryStairMix(pallet.width, pallet.length, { l: b1.l, w: b1.w, h: b1.h }, b1.qty, { l: b2.l, w: b2.w, h: b2.h }, b2.qty);
+              if (!mix.ok) mix = tryRowPack(pallet.length, pallet.width, { l: b1.l, w: b1.w, h: b1.h }, b1.qty, { l: b2.l, w: b2.w, h: b2.h }, b2.qty);
+              if (!mix.ok) mix = tryRowPack(pallet.width, pallet.length, { l: b1.l, w: b1.w, h: b1.h }, b1.qty, { l: b2.l, w: b2.w, h: b2.h }, b2.qty);
+              if (mix.ok) {
+                // 边界校验
+                let actualL = 0, actualW = 0;
+                for (const p of [...mix.posA, ...mix.posB]) {
+                  if (p.x + p.w > actualL) actualL = p.x + p.w;
+                  if (p.y + p.h > actualW) actualW = p.y + p.h;
+                }
+                if (actualL <= pallet.length && actualW <= pallet.width) {
+                  l1.boxes = [
+                    { ...b1, layout: { count: mix.posA.length, positions: mix.posA, pattern: mix.pattern, rotated: false, cols: 0, rows: 0 } },
+                    { ...b2, layout: { count: mix.posB.length, positions: mix.posB, pattern: mix.pattern, rotated: false, cols: 0, rows: 0 } }
+                  ];
+                  l1.height = Math.max(l1.height, l2.height);
+                  layers.splice(j, 1);
+                  mergedOk = true;
+                }
+              }
+            }
+            // 4b. 混合层 + 单箱层(或反过来) → 3-way 重排所有箱
+            else if (l1.boxes.length >= 1 && l2.boxes.length >= 1) {
+              const big = l1.boxes.length >= l2.boxes.length ? l1 : l2;
+              const small = (big === l1) ? l2 : l1;
+              const allBoxes = [
+                ...big.boxes.map(b => ({ l: b.l, w: b.w, qty: b.qty, tagIdx: b.tagIdx })),
+                ...small.boxes.map(b => ({ l: b.l, w: b.w, qty: b.qty, tagIdx: b.tagIdx }))
+              ];
+              const result = tryRepackMultiple(pallet.length, pallet.width, allBoxes);
+              if (result.ok) {
+                const boxesByTag = {};
+                for (const b of [...l1.boxes, ...l2.boxes]) {
+                  if (!boxesByTag[b.tagIdx]) boxesByTag[b.tagIdx] = { box: b, positions: [] };
+                }
+                for (const p of result.positions) {
+                  if (boxesByTag[p.tagIdx]) boxesByTag[p.tagIdx].positions.push(p);
+                }
+                let allOK = true;
+                for (const tagIdx in boxesByTag) {
+                  const { box, positions: ps } = boxesByTag[tagIdx];
+                  if (ps.length < box.qty) { allOK = false; break; }
+                }
+                if (allOK) {
+                  const newBoxes = [];
+                  for (const tagIdx in boxesByTag) {
+                    const { box, positions: ps } = boxesByTag[tagIdx];
+                    newBoxes.push({
+                      ...box,
+                      layout: { count: ps.length, positions: ps.slice(0, box.qty), pattern: '重混/Repack', rotated: false, cols: 0, rows: 0 }
+                    });
+                  }
+                  big.boxes = newBoxes;
+                  big.height = Math.max(big.height, small.height);
+                  if (big === l1) layers.splice(j, 1);
+                  else layers.splice(i, 1);
+                  mergedOk = true;
+                }
+              }
+            }
+            if (mergedOk) { anyMerged = true; break; }
+          }
+          if (anyMerged) break;
+        }
+        if (!anyMerged) break;
+      }
+
+      // 步骤 5: 全量重排尝试 — 把所有箱子重新逐层混合排列，层数更少则采用
+      if (layers.length > 1) {
+        const allBoxesByTag = {};
+        for (const layer of layers) {
+          for (const lb of layer.boxes) {
+            if (!allBoxesByTag[lb.tagIdx]) {
+              const orig = boxInfos.find(b => b.tagIdx === lb.tagIdx);
+              allBoxesByTag[lb.tagIdx] = { l: lb.l, w: lb.w, h: orig ? orig.h : layer.height, qty: 0, name: lb.name, tagIdx: lb.tagIdx };
+            }
+            allBoxesByTag[lb.tagIdx].qty += lb.qty;
+          }
+        }
+        const repackedLayers = repackAll(pallet.length, pallet.width, Object.values(allBoxesByTag));
+        if (repackedLayers.length < layers.length) {
+          layers = repackedLayers;
+        }
+      }
+
+      // 步骤 6: 散箱回填 — 把未满层(零散层)的箱子分拆塞进其他层的空位，消掉零散层
+      // 优先同尺寸同高接收层(零高度代价)，其次混合重排；
+      // 只枚举"捐赠层整层清空"的组合，评分 = 托盘数 → 体积 → 非顶层混高悬空量(混高层尽量放顶层)
+      if (layers.length > 1) {
+        const origLayoutByTag = {};
+        for (const bi of boxInfos) origLayoutByTag[bi.tagIdx] = bi.layout;
+        const hOfTag = tag => { const bi = boxInfos[tag]; return bi ? bi.h : null; };
+        const layerBoxCount = L => L.boxes.reduce((s, b) => s + b.qty, 0);
+        const cloneLayers = ls => ls.map(L => ({
+          height: L.height,
+          boxes: L.boxes.map(b => ({ ...b, layout: { ...b.layout, positions: (b.layout.positions || []).map(p => ({ ...p })) } }))
+        }));
+        // 层序稳定化: 混高层(层高>层内最矮箱高)移到末尾(成为托顶), 纯层保持原序 — 避免矮箱承压
+        const isMixedLayer = L => L.boxes.some(b => { const h = hOfTag(b.tagIdx); return h != null && h < L.height; });
+        const stabilize = ls => {
+          const pure = [], mixed = [];
+          for (const L of ls) (isMixedLayer(L) ? mixed : pure).push(L);
+          return [...pure, ...mixed];
+        };
+        // 非顶层混高悬空量: 每托除顶层外, Σ(层高 - 层内最矮箱高) — 越小代表混高层越靠顶、承压越稳
+        const mixedCost = ls => {
+          const pls = splitLayersIntoPallets(ls, palletH, gap, container.maxHeight);
+          let cost = 0;
+          for (const p of pls) {
+            for (let i = 0; i < p.length - 1; i++) {
+              const hs = p[i].boxes.map(b => { const h = hOfTag(b.tagIdx); return h != null ? h : p[i].height; });
+              cost += p[i].height - Math.min(...hs, p[i].height);
+            }
+          }
+          return cost;
+        };
+        const evalTrial = trial => {
+          const st = stabilize(trial);
+          const pls = splitLayersIntoPallets(st, palletH, gap, container.maxHeight);
+          return { count: pls.length, vol: splitPalletVolume(pls, pallet.length, pallet.width, palletH, gap), mixed: mixedCost(st), st };
+        };
+        const better = (a, b) => a.count !== b.count ? a.count < b.count
+          : (Math.abs(a.vol - b.vol) > 1e-6 ? a.vol < b.vol : a.mixed < b.mixed - 1e-6);
+
+        let baseScore = evalTrial(layers);
+
+        let progress = true, guard = 0;
+        while (progress && guard++ < 6) {
+          progress = false;
+          // 捐赠层 = 单一箱型且未满层(数量 < 该箱型整层容量)
+          const donors = [];
+          for (let idx = 0; idx < layers.length; idx++) {
+            const L = layers[idx];
+            if (L.boxes.length !== 1) continue;
+            const lb = L.boxes[0];
+            const orig = origLayoutByTag[lb.tagIdx];
+            const cap = orig ? orig.count : lb.layout.count;
+            if (lb.qty < cap) donors.push(idx);
+          }
+
+          // 对每个捐赠层求最优回填方案，再全局选优（托数→体积→混高位置）
+          let globalBest = null;
+          for (const dIdx of donors) {
+            const donor = layers[dIdx];
+            if (!donor || donor.boxes.length !== 1) continue;
+            const dBox = donor.boxes[0];
+            const dH = donor.height;
+            const need = dBox.qty;
+
+            // 计算每个接收层的最大可接收量 maxM
+            const cands = [];
+            for (let idx = 0; idx < layers.length; idx++) {
+              if (idx === dIdx) continue;
+              const R = layers[idx];
+              const cntR = layerBoxCount(R);
+              const sameDims = R.boxes.some(b => b.l === dBox.l && b.w === dBox.w);
+              let maxM = 0;
+              if (R.boxes.length === 1 && sameDims) {
+                const orig = origLayoutByTag[R.boxes[0].tagIdx];
+                const cap = orig ? orig.count : R.boxes[0].layout.count;
+                maxM = cap - cntR;
+              } else if (cntR > 0) {
+                const areaCap = Math.floor((pallet.length * pallet.width) / (dBox.l * dBox.w));
+                const probeSet = R.boxes.map(b => ({ l: b.l, w: b.w, qty: b.qty, tagIdx: b.tagIdx }));
+                for (let m = Math.min(need, areaCap); m >= 1; m--) {
+                  const res = tryRepackMultiple(pallet.length, pallet.width, [...probeSet, { l: dBox.l, w: dBox.w, qty: m, tagIdx: dBox.tagIdx }]);
+                  if (res.ok) { maxM = m; break; }
+                }
+              }
+              if (maxM > 0) {
+                const score = (R.boxes.length === 1 && sameDims && R.height === dH) ? 0 : (sameDims ? 1 : 2);
+                cands.push({ idx, maxM, score });
+              }
+            }
+            if (!cands.length) continue;
+            cands.sort((a, b) => a.score - b.score);
+            if (cands.length > 10) cands.length = 10;
+
+            // 枚举"把 need 个箱子分完"的所有组合
+            const plans = [];
+            const curPlan = [];
+            (function rec(i, rem) {
+              if (plans.length > 500) return;
+              if (i === cands.length) { if (rem === 0) plans.push(curPlan.slice()); return; }
+              const up = Math.min(cands[i].maxM, rem);
+              for (let m = 0; m <= up; m++) { curPlan.push(m); rec(i + 1, rem - m); curPlan.pop(); }
+            })(0, need);
+            if (!plans.length) continue;
+
+            // 逐组合在副本上试排
+            for (const plan of plans) {
+              const trial = cloneLayers(layers);
+              let ok = true;
+              for (let ci = 0; ci < cands.length && ok; ci++) {
+                const m = plan[ci];
+                if (m === 0) continue;
+                const R = trial[cands[ci].idx];
+                const sameDims = R.boxes.some(b => b.l === dBox.l && b.w === dBox.w);
+                if (R.boxes.length === 1 && sameDims) {
+                  const rb = R.boxes[0];
+                  const orig = origLayoutByTag[rb.tagIdx];
+                  const cap = orig ? orig.count : rb.layout.count;
+                  const tot = rb.qty + m;
+                  if (!orig || tot > cap) { ok = false; break; }
+                  if (rb.tagIdx === dBox.tagIdx) {
+                    // 同箱型: 直接合并数量
+                    R.boxes = [{ ...rb, qty: tot, layout: { ...orig, positions: orig.positions.slice(0, tot), count: tot } }];
+                  } else {
+                    // 同尺寸不同箱型: 保留两个 entry, 按位置顺序拆分 (先到先得)
+                    R.boxes = [
+                      { ...rb, layout: { ...orig, positions: orig.positions.slice(0, rb.qty), count: rb.qty } },
+                      { ...dBox, qty: m, layout: { ...orig, positions: orig.positions.slice(rb.qty, tot), count: m } }
+                    ];
+                  }
+                } else {
+                  const set = R.boxes.map(b => ({ l: b.l, w: b.w, qty: b.qty, tagIdx: b.tagIdx }));
+                  set.push({ l: dBox.l, w: dBox.w, qty: m, tagIdx: dBox.tagIdx });
+                  const res = tryRepackMultiple(pallet.length, pallet.width, set);
+                  if (!res.ok) { ok = false; break; }
+                  const byTag = {};
+                  for (const b of R.boxes) if (!byTag[b.tagIdx]) byTag[b.tagIdx] = { box: b, positions: [] };
+                  if (byTag[dBox.tagIdx]) byTag[dBox.tagIdx].box = { ...byTag[dBox.tagIdx].box, qty: byTag[dBox.tagIdx].box.qty + m };
+                  else byTag[dBox.tagIdx] = { box: { ...dBox, qty: m }, positions: [] };
+                  for (const p of res.positions) if (byTag[p.tagIdx]) byTag[p.tagIdx].positions.push(p);
+                  const newBoxes = [];
+                  for (const tag in byTag) {
+                    const { box, positions: ps } = byTag[tag];
+                    if (ps.length < box.qty) { ok = false; break; }
+                    newBoxes.push({ ...box, qty: box.qty, layout: { count: box.qty, positions: ps.slice(0, box.qty), pattern: '回填/Backfill', rotated: false, cols: 0, rows: 0 } });
+                  }
+                  if (!ok) break;
+                  R.boxes = newBoxes;
+                }
+                R.height = Math.max(R.height, dH);
+              }
+              if (!ok) continue;
+              trial.splice(dIdx, 1);
+              const s = evalTrial(trial);
+              if (!globalBest || better(s, globalBest.s)) globalBest = { trial: s.st, s };
+            }
+          }
+
+          // 只有托盘数更少 / 体积更小 / 混高悬空更小 才采纳
+          if (globalBest && better(globalBest.s, baseScore)) {
+            layers = globalBest.trial;
+            baseScore = globalBest.s;
+            progress = true;
+          }
+        }
+        // 最终也做一次层序稳定化（把混高层放到托顶），但只在托数/体积不变差时采用
+        const rawPls = splitLayersIntoPallets(layers, palletH, gap, container.maxHeight);
+        const rawScore = { count: rawPls.length, vol: splitPalletVolume(rawPls, pallet.length, pallet.width, palletH, gap), mixed: mixedCost(layers) };
+        if (!better(rawScore, baseScore)) layers = baseScore.st;
+      }
+
+      let totalHeight = palletH;
+      for (let i = 0; i < layers.length; i++) {
+        totalHeight += layers[i].height;
+        if (i < layers.length - 1) totalHeight += gap;
+      }
+
+      const palletLayers = splitLayersIntoPallets(layers, palletH, gap, container.maxHeight);
+
+      // 计算总重和体积（每个托盘/柜单独算体积后累加，避免多托盘被误算成一摞）/ Total Wt + Vol = sum of per-pallet volumes
+      const totalBoxWeight = boxInfos.reduce((s, b) => s + b.weight * b.qty, 0);
+      let totalVolumeM3 = 0;
+      for (const pallets of palletLayers) {
+        let pH = palletH;
+        for (let i = 0; i < pallets.length; i++) {
+          pH += pallets[i].height;
+          if (i < pallets.length - 1) pH += gap;
+        }
+        totalVolumeM3 += pallet.length * pallet.width * pH;
+      }
+      totalVolumeM3 /= 1e9;
+
+      allResults.push({ pallet, container, boxInfos, layers, totalHeight, palletLayers, palletCount: palletLayers.length, totalBoxWeight, totalVolumeM3, palletDims: palletLayers.map(() => ({ length: pallet.length, width: pallet.width })) });
+    }
+  }
+
+  // 混合托盘合并: 尝试把 1200x1000 的最后几个托盘合并到 1 个 1300x1100 / Try mixed pallet merge
+  if (pallets.length >= 2) {
+    const bigPallet = PALLETS.find(p => p.name === '1300x1100');
+    const smallPallet = PALLETS.find(p => p.name === '1200x1000');
+    if (bigPallet && smallPallet) {
+      for (const container of containers) {
+        const smallResult = allResults.find(r => r.pallet.name === '1200x1000' && r.container.name === container.name);
+        if (smallResult && smallResult.palletCount >= 2) {
+          const merged = tryMixedMerge(smallResult, bigPallet, palletH, gap, container.maxHeight);
+          if (merged) {
+            allResults.push({
+              pallet: { name: '混合/Mixed', length: 0, width: 0 },
+              container, boxInfos: smallResult.boxInfos, layers: [],
+              totalHeight: container.maxHeight + 1,
+              palletLayers: merged.palletLayers,
+              palletCount: merged.palletCount,
+              totalBoxWeight: smallResult.totalBoxWeight,
+              totalVolumeM3: merged.totalVolumeM3,
+              palletDims: merged.palletDims,
+              isMixed: true
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // 自动选优: 体积最小优先 / Auto: smallest volume first
+  let bestPalletName = null, minVolume = Infinity;
+  for (const r of allResults) {
+    if (r.container.name === containers[0].name) {
+      if (r.totalVolumeM3 < minVolume) {
+        minVolume = r.totalVolumeM3;
+        bestPalletName = r.pallet.name;
+      }
+    }
+  }
+
+  let displayResults = allResults;
+  if (palletType === 'auto') {
+    displayResults = allResults.filter(r => r.pallet.name === bestPalletName);
+    const noteName = bestPalletName === '混合/Mixed' ? '混合托盘方案' : `${bestPalletName} 托盘`;
+    const noteNameEn = bestPalletName === '混合/Mixed' ? 'Mixed Pallet Plan' : `${bestPalletName} pallet`;
+    window._multiAutoNote = `已自动选择 ${noteName} / Auto selected ${noteNameEn}`;
+  } else window._multiAutoNote = '';
+
+  renderMultiResults(displayResults, palletType, bestPalletName, palletH, gap);
+  appendContainerSuggestion();
+  } catch (e) {
+    const errBox = document.getElementById('multiError');
+    errBox.textContent = '计算错误 / Calc Error: ' + e.message + '\nStack: ' + e.stack;
+    errBox.style.display = 'block';
+    console.error('calculateMulti error:', e);
+  }
+}
+
+// ==================== 层分组工具 ====================
+function layerSignature(layer) {
+  const boxKey = layer.boxes.map(b => `${b.name}:${b.qty}:${b.l}:${b.w}`).sort().join(';');
+  let posKey = '';
+  if (layer.boxes.length === 1 && layer.boxes[0].layout.positions) {
+    posKey = layer.boxes[0].layout.positions.map(p => `${p.x},${p.y}`).join('|');
+  } else if (layer.boxes.length === 1) {
+    const lb = layer.boxes[0].layout;
+    posKey = `r:${lb.rotated},c:${lb.cols},rows:${lb.rows}`;
+  } else {
+    const allPos = [];
+    for (const lb of layer.boxes) {
+      for (const p of (lb.layout.positions || [])) {
+        allPos.push(`${p.x},${p.y},${p.w},${p.h}`);
+      }
+    }
+    posKey = allPos.sort().join('|');
+  }
+  return `${boxKey}|${posKey}`;
+}
+
+function formatLayerRange(refs, unit, multiUnit) {
+  const byUnit = {};
+  for (const ref of refs) {
+    if (!byUnit[ref.pi]) byUnit[ref.pi] = [];
+    byUnit[ref.pi].push(ref.li);
+  }
+  const parts = [];
+  for (const pi of Object.keys(byUnit).map(Number).sort((a, b) => a - b)) {
+    const lis = byUnit[pi].sort((a, b) => a - b);
+    const grps = [];
+    let gs = lis[0], ge = lis[0];
+    for (let i = 1; i < lis.length; i++) {
+      if (lis[i] === ge + 1) ge = lis[i];
+      else { grps.push([gs, ge]); gs = lis[i]; ge = lis[i]; }
+    }
+    grps.push([gs, ge]);
+    const prefix = multiUnit ? `第${pi + 1}${unit}` : '';
+    for (const [s, e] of grps) {
+      if (s === e) parts.push(`${prefix}第${s + 1}层/L${s+1}`);
+      else parts.push(`${prefix}第${s + 1}-${e + 1}层/L${s+1}-L${e+1}`);
+    }
+  }
+  return parts.join('、');
+}
+
+// ==================== 打托模式渲染 ====================
+function renderMultiResults(results, palletType, bestPalletName, palletH, gap) {
+  const container = document.getElementById('multiResults');
+  container.innerHTML = '';
+  window._lastPalletInfos = []; // 供装柜建议读取打托结果（散箱打托路径）
+
+  for (const r of results) {
+    const section = document.createElement('div');
+    section.className = 'pallet-section';
+    const isBest = r.pallet.name === bestPalletName && palletType === 'both';
+
+    const actualDimText = r.palletCount === 1 ? ` <span style="font-size:14px;color:#2563eb;font-weight:700;margin-left:8px">实际打托/Actual: ${r.pallet.length}&times;${r.pallet.width}&times;${r.totalHeight}mm</span>` : '';
+    const palletNameDisplay = r.isMixed ? '混合托盘/Mixed Pallets' : `${r.pallet.name}mm`;
+    let h = `<div class="pallet-header"><h2>托盘/Pallet ${palletNameDisplay} &mdash; ${r.container.name}</h2>${actualDimText}`;
+    if (isBest) h += `<span class="badge badge-rec">推荐/Recommended</span>`;
+    if (palletType === 'auto' && window._multiAutoNote) h += `<span class="badge badge-auto">自动/Auto</span><span class="auto-note">${window._multiAutoNote}</span>`;
+    if (r.palletCount > 1) h += `<span class="badge badge-warn">需${r.palletCount}个托盘 / ${r.palletCount} pallets</span>`;
+    h += `</div>`;
+    section.innerHTML = h;
+
+    // 纸箱概览
+    const summary = document.createElement('div');
+    summary.className = 'result-grid';
+    for (const b of r.boxInfos) {
+      const card = document.createElement('div');
+      card.className = 'result-card';
+      card.innerHTML = `
+        <h3>${b.name}</h3>
+        <div class="stat-row"><span class="stat-label">尺寸/Size</span><span class="stat-value">${b.l}&times;${b.w}&times;${b.h}mm</span></div>
+        <div class="stat-row"><span class="stat-label">单重/Unit Wt</span><span class="stat-value">${b.weight}<span class="unit">kg</span></span></div>
+        <div class="stat-row"><span class="stat-label">数量/Qty</span><span class="stat-value">${b.qty}<span class="unit">箱/ctns</span></span></div>
+        <div class="stat-row"><span class="stat-label">小计/Subtotal</span><span class="stat-value">${(b.weight * b.qty).toFixed(1)}<span class="unit">kg</span></span></div>
+        <div class="stat-row"><span class="stat-label">每层/Per Layer</span><span class="stat-value">${b.perLayer}<span class="unit">箱/ctns</span></span></div>
+        <div class="stat-row"><span class="stat-label">满层/Floors</span><span class="stat-value">${b.fullLayers}<span class="unit">层/lyr</span></span></div>
+        <div class="stat-row"><span class="stat-label">剩余/Rem.</span><span class="stat-value">${b.remainder}<span class="unit">箱/ctns</span></span></div>
+        <div class="stat-row"><span class="stat-label">排列/Pattern</span><span class="stat-value" style="font-size:12px">${b.layout.pattern}</span></div>`;
+      summary.appendChild(card);
+    }
+    // 托盘总览卡片 / Pallet summary card
+    const totalCard = document.createElement('div');
+    totalCard.className = 'result-card';
+    totalCard.style.cssText = 'border:2px solid #2563eb;background:#eff6ff';
+    const palletTare = 25 * r.palletCount;
+    totalCard.innerHTML = `
+      <h3 style="color:#2563eb">托盘总览 / Pallet Summary</h3>
+      <div class="stat-row"><span class="stat-label">产品总重/Prod. Wt</span><span class="stat-value">${r.totalBoxWeight.toFixed(1)}<span class="unit">kg</span></span></div>
+      <div class="stat-row"><span class="stat-label">托盘自重/Pallet Tare</span><span class="stat-value">${palletTare}<span class="unit">kg</span></span></div>
+      <div class="stat-row"><span class="stat-label" style="color:#1e293b;font-weight:600">总重/Gross Wt</span><span class="stat-value" style="color:#dc2626;font-weight:700">${(r.totalBoxWeight + palletTare).toFixed(1)}<span class="unit">kg</span></span></div>
+      <div class="stat-row"><span class="stat-label">总体积/Volume</span><span class="stat-value">${r.totalVolumeM3.toFixed(3)}<span class="unit">m&sup3;</span></span></div>
+      <div class="stat-row"><span class="stat-label">托盘数/Pallets</span><span class="stat-value">${r.palletCount}<span class="unit">个/pc</span></span></div>`;
+    summary.appendChild(totalCard);
+    section.appendChild(summary);
+
+    const layerDiv = document.createElement('div');
+    layerDiv.style.marginTop = '16px';
+    let overLimit = r.totalHeight > r.container.maxHeight;
+    let lt = `<h3 style="font-size:14px;color:#475569;margin-bottom:8px">层分配详情 (紧凑) / Layer Assignment (Compact)</h3>`;
+    if (r.isMixed) {
+      lt += `<div class="pallet-count-box">混合托盘方案 / Mixed Pallet Plan: ${r.palletCount} 托/Pallets &mdash; 总体积/Total Vol: <strong>${r.totalVolumeM3.toFixed(3)}m&sup3;</strong></div>`;
+    } else if (overLimit) lt += `<div class="pallet-count-box">&cross; 总高 ${r.totalHeight}mm &gt; ${r.container.name}限高 ${r.container.maxHeight}mm，分 ${r.palletCount} 托 / Split into ${r.palletCount} pallets</div>`;
+    else lt += `<div style="font-size:13px;color:#64748b;margin-bottom:8px">总高度/Total H: <strong>${r.totalHeight}mm</strong> / 限高/Max: ${r.container.maxHeight}mm (${(r.totalHeight/r.container.maxHeight*100).toFixed(1)}%)</div>`;
+
+    // 预计算每个托盘的元数据 / Pre-compute each pallet's metadata
+    const palletMetas = [];
+    for (let pi = 0; pi < r.palletLayers.length; pi++) {
+      const pLayers = r.palletLayers[pi];
+      let pHeight = palletH;
+      for (let i = 0; i < pLayers.length; i++) {
+        pHeight += pLayers[i].height;
+        if (i < pLayers.length - 1) pHeight += gap;
+      }
+      let pBoxWeight = 0, pBoxVolume = 0;
+      const pPalletL = r.palletDims[pi].length, pPalletW = r.palletDims[pi].width;
+      for (const layer of pLayers) {
+        for (const lb of layer.boxes) {
+          const orig = r.boxInfos.find(b => b.name === lb.name);
+          pBoxWeight += (orig ? orig.weight : 0) * lb.qty;
+          pBoxVolume += lb.l * lb.w * lb.qty;
+        }
+      }
+      const pGrossWt = pBoxWeight + 25;
+      const pVolumeM3 = (pPalletL * pPalletW * pHeight) / 1e9;
+      const layerSigs = pLayers.map(L => layerSignature(L)).join('|');
+      const sig = `${pPalletL}x${pPalletW}x${pHeight}|${pGrossWt.toFixed(1)}kg|${pVolumeM3.toFixed(3)}m3|${layerSigs}`;
+      palletMetas.push({ pi, pLayers, pHeight, pPalletL, pPalletW, pGrossWt, pVolumeM3, sig });
+    }
+
+    // 累积每托信息，供装柜建议读取 / accumulate per-pallet info for container suggestion
+    for (const meta of palletMetas) {
+      window._lastPalletInfos.push({
+        palletL: meta.pPalletL, palletW: meta.pPalletW,
+        pHeight: meta.pHeight, pGrossWt: meta.pGrossWt, pVolumeM3: meta.pVolumeM3,
+      });
+    }
+
+    // 合并连续相同signature的托盘 / Merge consecutive identical pallets
+    const groups = [];
+    for (const meta of palletMetas) {
+      const last = groups[groups.length - 1];
+      if (last && last.sig === meta.sig) {
+        last.endPi = meta.pi;
+        last.count += 1;
+      } else {
+        groups.push({ startPi: meta.pi, endPi: meta.pi, count: 1, ...meta });
+      }
+    }
+
+    for (const g of groups) {
+      const pLayers = g.pLayers;
+      const pPalletL = g.pPalletL, pPalletW = g.pPalletW, pHeight = g.pHeight;
+      const pGrossWt = g.pGrossWt, pVolumeM3 = g.pVolumeM3;
+
+      // 标题: 单托盘显示"托盘N", 多托盘合并显示"托盘M-托盘N", 后面括号显示总件数
+      const rangeLabel = g.count > 1
+        ? `托盘${g.startPi + 1}-托盘${g.endPi + 1} (×${g.count}件)`
+        : `托盘${g.startPi + 1}`;
+      const suffix = r.palletLayers.length === 1 ? ' (实际/Actual)' : '';
+      lt += `<h4 style="font-size:13px;color:#475569;margin:12px 0 6px;font-weight:600">${rangeLabel}: ${pPalletL}&times;${pPalletW}&times;${pHeight}mm${suffix} &mdash; <span style="color:#dc2626;font-weight:700">毛重/Gross: ${pGrossWt.toFixed(1)}kg</span> &mdash; <span style="color:#2563eb;font-weight:700">体积/Vol: ${pVolumeM3.toFixed(3)}m&sup3;</span></h4>`;
+      lt += `<table class="layer-table"><thead><tr><th>层号/Layer#</th><th>纸箱摆放/Box Layout</th><th>排列/Layout</th><th>层高/H</th></tr></thead><tbody>`;
+
+      for (let li = 0; li < pLayers.length; li++) {
+        const layer = pLayers[li];
+        let boxDesc = '';
+        let dimDesc = '';
+        for (const lb of layer.boxes) {
+          const tag = TAG_COLORS[lb.tagIdx % TAG_COLORS.length];
+          boxDesc += `<span class="layer-tag ${tag}">${lb.name} &times;${lb.qty} (${lb.l}&times;${lb.w}mm)</span>`;
+        }
+        if (layer.boxes.length === 1) {
+          const lb = layer.boxes[0];
+          dimDesc = `${lb.layout.count} 排列/Layout`;
+        } else {
+          dimDesc = '混合摆放/Mixed';
+        }
+        // 合并连续相同层
+        let runEnd = li;
+        while (runEnd + 1 < pLayers.length
+               && pLayers[runEnd + 1].height === layer.height
+               && layerSignature(pLayers[runEnd + 1]) === layerSignature(layer)) {
+          runEnd++;
+        }
+        const layerNumLabel = (li === runEnd)
+          ? `第${li + 1}层 / L${li + 1}`
+          : `第${li + 1}-${runEnd + 1}层 / L${li + 1}-L${runEnd + 1}`;
+        lt += `<tr><td class="layer-num">${layerNumLabel}</td><td>${boxDesc}</td><td>${dimDesc}</td><td>${layer.height}mm</td></tr>`;
+        li = runEnd;
+      }
+      lt += `</tbody></table>`;
+    }
+    layerDiv.innerHTML = lt;
+    section.appendChild(layerDiv);
+
+    // 分组示意图: 相同摆放只显示一个
+    const allLayerRefs = [];
+    for (let pi = 0; pi < r.palletLayers.length; pi++) {
+      for (let li = 0; li < r.palletLayers[pi].length; li++) {
+        allLayerRefs.push({ pi, li, layer: r.palletLayers[pi][li] });
+      }
+    }
+    const layoutGroups = [];
+    for (const ref of allLayerRefs) {
+      const sig = layerSignature(ref.layer);
+      let group = layoutGroups.find(g => g.sig === sig);
+      if (!group) { group = { sig, refs: [], layer: ref.layer }; layoutGroups.push(group); }
+      group.refs.push(ref);
+    }
+
+    if (layoutGroups.length > 0) {
+      const ds = document.createElement('div');
+      ds.className = 'diagram-section';
+      ds.style.marginTop = '16px';
+      ds.innerHTML = `<h4 style="font-size:14px;color:#475569;margin-bottom:10px;width:100%">摆放示意图 / Layout Diagrams</h4>`;
+      for (const group of layoutGroups) {
+        const rangeLabel = formatLayerRange(group.refs, '托/Pallet', r.palletCount > 1);
+        const groupDims = r.palletDims[group.refs[0].pi];
+        const layer = group.layer;
+        let title, svg;
+        if (layer.boxes.length === 1) {
+          const lb = layer.boxes[0];
+          title = `${rangeLabel} &mdash; ${lb.name} &times;${lb.qty}`;
+          // 截取前 qty 个 positions 避免 SVG 显示超出实际数量的箱子
+          // 给 positions 加上 tagIdx, 颜色按产品区分 (consistent color per product)
+          const actualPositions = (lb.layout.positions || []).slice(0, lb.qty).map(p => ({ ...p, tagIdx: lb.tagIdx }));
+          const trimmedLayout = { ...lb.layout, positions: actualPositions, count: lb.qty };
+          svg = renderTopDown(trimmedLayout, groupDims.length, groupDims.width, lb.l, lb.w, { name: lb.name, l: lb.l, w: lb.w, tagIdx: lb.tagIdx });
+        } else {
+          const allPos = [];
+          for (const lb of layer.boxes) {
+            for (const p of lb.layout.positions) {
+              allPos.push({ ...p, tagIdx: lb.tagIdx });
+            }
+          }
+          title = `${rangeLabel} &mdash; 混合摆放/Mixed`;
+          svg = renderMixedLayer(allPos, groupDims.length, groupDims.width, layer.boxes);
+        }
+        ds.innerHTML += `<div class="diagram-box"><div class="diagram-title">${title}</div>${svg}</div>`;
+      }
+      section.appendChild(ds);
+    }
+    container.appendChild(section);
+  }
+}
+
+// ==================== 散箱摆柜计算 ====================
+function calculateContainer() {
+  const boxes = readBoxes();
+  if (!boxes) return;
+
+  const contType = document.getElementById('contType').value;
+  const gap = parseFloat(document.getElementById('contGap').value) || 0;
+
+  let containers = [];
+  if (contType === 'all' || contType === '20ft') containers.push(CONTAINERS[0]);
+  if (contType === 'all' || contType === '40ft') containers.push(CONTAINERS[1]);
+  if (contType === 'all' || contType === '40hc') containers.push(CONTAINERS[2]);
+
+  const allResults = [];
+  for (const container of containers) {
+    const boxInfos = boxes.map(box => {
+      const layout = calcContainerPerLayer(container.length, container.width, box.l, box.w);
+      // FIX: 满层布局必须带真实占位坐标。否则 getLayerPositions() 会把满层当成空底板，
+      // 余数箱经 tryAddToMixedLayer 网格扫描时被错误塞进已满层，导致单层箱数虚增(如 40+38=78)。
+      // 坐标按 calcContainerPerLayer 选定的朝向生成，数量恰好等于 layout.count。
+      layout.positions = fillBlock(0, 0, container.length, container.width,
+        layout.rotated ? box.w : box.l, layout.rotated ? box.l : box.w, layout.rotated);
+      const perLayer = layout.count;
+      const maxLayers = calcContainerLayers(container.height, box.h, gap);
+      const fullLayers = Math.min(Math.floor(box.qty / perLayer), maxLayers);
+      const actualQty = Math.min(box.qty, fullLayers * perLayer);
+      const remainder = box.qty - actualQty;
+      return { ...box, layout, perLayer, maxLayers, fullLayers, actualQty, remainder };
+    });
+
+    // 构建层列表
+    const layers = [];
+    const sortedByH = [...boxInfos].sort((a, b) => b.h - a.h);
+    for (const info of sortedByH) {
+      for (let i = 0; i < info.fullLayers; i++) {
+        layers.push({
+          height: info.h,
+          boxes: [{ name: info.name, l: info.l, w: info.w, qty: info.perLayer, layout: info.layout, tagIdx: info.tagIdx }]
+        });
+      }
+    }
+
+    // 剩余部分紧凑合并（支持部分塞入: 空位能塞多少塞多少, 塞不下的继续尝试其他层）
+    const remainders = boxInfos.filter(b => b.remainder > 0).sort((a, b) => b.h - a.h);
+    const used = new Set();
+    for (let i = 0; i < remainders.length; i++) {
+      if (used.has(i)) continue;
+      const a = remainders[i];
+      let left = a.remainder; // 未放置数量
+      // 1. 尝试与另一个剩余整批合并到同一层(双方都能整批放下时, 保持原有紧凑效果)
+      for (let j = i + 1; j < remainders.length && left > 0; j++) {
+        if (used.has(j)) continue;
+        const b = remainders[j];
+        const mix = tryContainerMix(container.length, container.width, { l: a.l, w: a.w }, left, { l: b.l, w: b.w }, b.remainder);
+        if (mix.ok) {
+          layers.push({
+            height: Math.max(a.h, b.h),
+            boxes: [
+              { name: a.name, l: a.l, w: a.w, qty: left, layout: { count: mix.posA.length, positions: mix.posA, pattern: mix.pattern, rotated: false, cols: 0, rows: 0 }, tagIdx: a.tagIdx },
+              { name: b.name, l: b.l, w: b.w, qty: b.remainder, layout: { count: mix.posB.length, positions: mix.posB, pattern: mix.pattern, rotated: false, cols: 0, rows: 0 }, tagIdx: b.tagIdx }
+            ]
+          });
+          used.add(j); left = 0; break;
+        }
+      }
+      // 2. 部分塞入已有层的空闲区(单箱满层重分割 + 混合层网格扫描)
+      //    塞多少算多少, 未塞完的继续尝试其他层
+      for (const layer of layers) {
+        if (left <= 0) break;
+        // 2a. 单箱满层: 先试 tryContainerMix 整批重分割
+        if (layer.boxes.length === 1 && layer.boxes[0].name !== a.name) {
+          const ex = layer.boxes[0];
+          const mix = tryContainerMix(container.length, container.width, { l: ex.l, w: ex.w }, ex.qty, { l: a.l, w: a.w }, left);
+          if (mix.ok) {
+            layer.boxes[0].layout = { count: mix.posA.length, positions: mix.posA, pattern: mix.pattern, rotated: false, cols: 0, rows: 0 };
+            layer.boxes.push({ name: a.name, l: a.l, w: a.w, qty: left, layout: { count: mix.posB.length, positions: mix.posB, pattern: mix.pattern, rotated: false, cols: 0, rows: 0 }, tagIdx: a.tagIdx });
+            layer.height = Math.max(layer.height, a.h);
+            left = 0; break;
+          }
+        }
+        // 2b. 网格扫描在空闲区尽可能多地塞入(允许部分)
+        const existing = getLayerPositions(layer);
+        const result = scanFreeSlots(container.length, container.width, existing, { l: a.l, w: a.w }, left);
+        if (result.ok && result.count > 0) {
+          layer.boxes.push({ name: a.name, l: a.l, w: a.w, qty: result.count, layout: { count: result.count, positions: result.positions, pattern: '塞入/Insert', rotated: false, cols: 0, rows: 0 }, tagIdx: a.tagIdx });
+          layer.height = Math.max(layer.height, a.h);
+          left -= result.count;
+        }
+      }
+      // 3. 仍未塞完的, 单独开层
+      if (left > 0) {
+        const remLayout = { ...a.layout, count: left, positions: fillBlock(0, 0, container.length, container.width, a.layout.rotated ? a.w : a.l, a.layout.rotated ? a.l : a.w, a.layout.rotated).slice(0, left) };
+        layers.push({ height: a.h, boxes: [{ name: a.name, l: a.l, w: a.w, qty: left, layout: remLayout, tagIdx: a.tagIdx }] });
+      }
+      used.add(i);
+    }
+
+    // 4. 后处理合并: 对所有已创建的层尝试两两合并
+    for (let attempt = 0; attempt < 5; attempt++) {
+      let anyMerged = false;
+      for (let i = 0; i < layers.length; i++) {
+        if (!layers[i]) continue;
+        for (let j = i + 1; j < layers.length; j++) {
+          if (!layers[j]) continue;
+          let mergedOk = false;
+          const l1 = layers[i], l2 = layers[j];
+          // 4a. 两个单箱层 → tryContainerMix
+          if (l1.boxes.length === 1 && l2.boxes.length === 1) {
+            const b1 = l1.boxes[0], b2 = l2.boxes[0];
+            const mix = tryContainerMix(container.length, container.width, { l: b1.l, w: b1.w }, b1.qty, { l: b2.l, w: b2.w }, b2.qty);
+            if (mix.ok) {
+              l1.boxes = [
+                { ...b1, layout: { count: mix.posA.length, positions: mix.posA, pattern: mix.pattern, rotated: false, cols: 0, rows: 0 } },
+                { ...b2, layout: { count: mix.posB.length, positions: mix.posB, pattern: mix.pattern, rotated: false, cols: 0, rows: 0 } }
+              ];
+              l1.height = Math.max(l1.height, l2.height);
+              layers.splice(j, 1); mergedOk = true;
+            }
+          }
+          // 4b. 混合层 + 单箱层(或反过来) → 3-way 重排所有箱
+          else if (l1.boxes.length >= 1 && l2.boxes.length >= 1) {
+            const big = l1.boxes.length >= l2.boxes.length ? l1 : l2;
+            const small = (big === l1) ? l2 : l1;
+            // 尝试: 网格扫描重排所有箱 (大箱先放, 小箱塞空隙)
+            const allBoxes = [
+              ...big.boxes.map(b => ({ l: b.l, w: b.w, qty: b.qty, tagIdx: b.tagIdx })),
+              ...small.boxes.map(b => ({ l: b.l, w: b.w, qty: b.qty, tagIdx: b.tagIdx }))
+            ];
+            const result = tryRepackMultiple(container.length, container.width, allBoxes);
+            if (result.ok) {
+              // 按 tagIdx 重新分配 positions
+              const boxesByTag = {};
+              for (const b of [...l1.boxes, ...l2.boxes]) {
+                if (!boxesByTag[b.tagIdx]) boxesByTag[b.tagIdx] = { box: b, positions: [] };
+              }
+              for (const p of result.positions) {
+                if (boxesByTag[p.tagIdx]) boxesByTag[p.tagIdx].positions.push(p);
+              }
+              // 验证每个箱型都拿到正确数量
+              let allOK = true;
+              for (const tagIdx in boxesByTag) {
+                const { box, positions: ps } = boxesByTag[tagIdx];
+                if (ps.length < box.qty) { allOK = false; break; }
+              }
+              if (allOK) {
+                // 重建 big layer
+                const newBoxes = [];
+                for (const tagIdx in boxesByTag) {
+                  const { box, positions: ps } = boxesByTag[tagIdx];
+                  newBoxes.push({
+                    ...box,
+                    layout: { count: ps.length, positions: ps.slice(0, box.qty), pattern: '重混/Repack', rotated: false, cols: 0, rows: 0 }
+                  });
+                }
+                big.boxes = newBoxes;
+                big.height = Math.max(big.height, small.height);
+                if (big === l1) layers.splice(j, 1);
+                else layers.splice(i, 1);
+                mergedOk = true;
+              }
+            }
+          }
+          if (mergedOk) { anyMerged = true; break; }
+        }
+        if (anyMerged) break;
+      }
+      if (!anyMerged) break;
+    }
+
+    // 步骤 4b: 矮箱双层叠放嵌入 —— 矮箱高度×2 <= 高箱层高时, 两摞叠放塞进高箱未满层的空位
+    // 例: 纸箱2(高270)×2=540 <= 纸箱1(高553), 可叠放嵌入纸箱1层, 消掉独立的纸箱2层
+    tryStackShortIntoLayers(layers, container.length, container.width);
+
+    let totalHeight = 0;
+    for (let i = 0; i < layers.length; i++) {
+      totalHeight += layers[i].height;
+      if (i < layers.length - 1) totalHeight += gap;
+    }
+
+    const over = totalHeight > container.height;
+    // 分配柜数
+    const contLayers = [];
+    let curH = 0, curLyrs = [];
+    for (const layer of layers) {
+      const addH = layer.height + (curLyrs.length > 0 ? gap : 0);
+      if (curH + addH > container.height && curLyrs.length > 0) {
+        contLayers.push(curLyrs);
+        curLyrs = [layer];
+        curH = layer.height;
+      } else {
+        curLyrs.push(layer);
+        curH += addH;
+      }
+    }
+    if (curLyrs.length > 0) contLayers.push(curLyrs);
+
+    const totalBoxes = boxInfos.reduce((s, b) => s + b.qty, 0);
+    const totalBoxWeight = boxInfos.reduce((s, b) => s + b.weight * b.qty, 0);
+    // 总体积 = 每个柜的体积累加（多柜不能算成一摞）/ Total Vol = sum of per-container volumes
+    let totalVolumeM3 = 0;
+    for (const cLayers of contLayers) {
+      let cH = 0;
+      for (let i = 0; i < cLayers.length; i++) {
+        cH += cLayers[i].height;
+        if (i < cLayers.length - 1) cH += gap;
+      }
+      totalVolumeM3 += container.length * container.width * cH;
+    }
+    totalVolumeM3 /= 1e9;
+    allResults.push({ container, boxInfos, layers, totalHeight, contLayers, contCount: contLayers.length, totalBoxes, totalBoxWeight, totalVolumeM3 });
+  }
+
+  renderContainerResults(allResults, contType, gap);
+}
+
+function renderContainerResults(results, contType, gap) {
+  const el = document.getElementById('multiResults');
+  el.innerHTML = '';
+
+  for (const r of results) {
+    const section = document.createElement('div');
+    section.className = 'pallet-section';
+
+    let h = `<div class="pallet-header"><h2>${r.container.name} ${r.container.length}&times;${r.container.width}&times;${r.container.height}mm</h2>`;
+    if (!r.contCount || r.contCount === 1) h += `<span style="font-size:14px;color:#2563eb;font-weight:700;margin-left:8px">实际占用/Actual: ${r.container.length}&times;${r.container.width}&times;${r.totalHeight}mm</span>`;
+    if (r.contCount > 1) h += `<span class="badge badge-warn">需${r.contCount}个柜 / ${r.contCount} containers</span>`;
+    h += `</div>`;
+    section.innerHTML = h;
+
+    // 纸箱概览
+    const summary = document.createElement('div');
+    summary.className = 'result-grid';
+    for (const b of r.boxInfos) {
+      const card = document.createElement('div');
+      card.className = 'result-card';
+      card.innerHTML = `
+        <h3>${b.name}</h3>
+        <div class="stat-row"><span class="stat-label">尺寸/Size</span><span class="stat-value">${b.l}&times;${b.w}&times;${b.h}mm</span></div>
+        <div class="stat-row"><span class="stat-label">单重/Unit Wt</span><span class="stat-value">${b.weight}<span class="unit">kg</span></span></div>
+        <div class="stat-row"><span class="stat-label">数量/Qty</span><span class="stat-value">${b.qty}<span class="unit">箱/ctns</span></span></div>
+        <div class="stat-row"><span class="stat-label">小计/Subtotal</span><span class="stat-value">${(b.weight * b.qty).toFixed(1)}<span class="unit">kg</span></span></div>
+        <div class="stat-row"><span class="stat-label">每层/Per Layer</span><span class="stat-value">${b.perLayer}<span class="unit">箱/ctns</span></span></div>
+        <div class="stat-row"><span class="stat-label">方向/Orient</span><span class="stat-value" style="font-size:12px">${b.layout.rotated ? '旋转90&deg;/Rotated' : '正向/Normal'}</span></div>
+        <div class="stat-row"><span class="stat-label">排列/Layout</span><span class="stat-value" style="font-size:12px">${b.layout.cols}列&times;${b.layout.rows}行 | ${b.layout.cols}cols&times;${b.layout.rows}rows</span></div>
+        <div class="stat-row"><span class="stat-label">满层/Floors</span><span class="stat-value">${b.fullLayers}<span class="unit">层/lyr</span></span></div>
+        <div class="stat-row"><span class="stat-label">剩余/Rem.</span><span class="stat-value">${b.remainder}<span class="unit">箱/ctns</span></span></div>`;
+      summary.appendChild(card);
+    }
+    // 集装箱总览卡片 / Container summary card
+    const totalCard = document.createElement('div');
+    totalCard.className = 'result-card';
+    totalCard.style.cssText = 'border:2px solid #2563eb;background:#eff6ff';
+    totalCard.innerHTML = `
+      <h3 style="color:#2563eb">集装箱总览 / Container Summary</h3>
+      <div class="stat-row"><span class="stat-label">产品总重/Prod. Wt</span><span class="stat-value">${r.totalBoxWeight.toFixed(1)}<span class="unit">kg</span></span></div>
+      <div class="stat-row"><span class="stat-label" style="color:#1e293b;font-weight:600">总重/Gross Wt</span><span class="stat-value" style="color:#dc2626;font-weight:700">${r.totalBoxWeight.toFixed(1)}<span class="unit">kg</span></span></div>
+      <div class="stat-row"><span class="stat-label">总体积/Volume</span><span class="stat-value">${r.totalVolumeM3.toFixed(3)}<span class="unit">m&sup3;</span></span></div>
+      <div class="stat-row"><span class="stat-label">柜数/Containers</span><span class="stat-value">${r.contCount}<span class="unit">个/pc</span></span></div>`;
+    summary.appendChild(totalCard);
+    section.appendChild(summary);
+
+    // 层分配
+    const layerDiv = document.createElement('div');
+    layerDiv.style.marginTop = '16px';
+    let lt = `<h3 style="font-size:14px;color:#475569;margin-bottom:8px">层分配详情 / Layer Assignment</h3>`;
+    const hr = r.totalHeight / r.container.height * 100;
+    if (r.contCount > 1) lt += `<div class="pallet-count-box">&cross; 总高 ${r.totalHeight}mm &gt; 柜高 ${r.container.height}mm，需 ${r.contCount} 柜 / Need ${r.contCount} containers</div>`;
+    else lt += `<div style="font-size:13px;color:#64748b;margin-bottom:8px">总堆高/Stack H: <strong>${r.totalHeight}mm</strong> / 柜高/Container H: ${r.container.height}mm (${hr.toFixed(1)}%)，共/Total <strong>${r.totalBoxes}</strong> 箱</div>`;
+
+    const heightBar = document.createElement('div');
+    heightBar.style.marginBottom = '12px';
+    heightBar.innerHTML = `<div class="height-bar"><div class="height-bar-fill ${hr>100?'over':hr>90?'warn':'ok'}" style="width:${Math.min(hr,100)}%"></div></div>`;
+
+    for (let ci = 0; ci < r.contLayers.length; ci++) {
+      const cLayers = r.contLayers[ci];
+      let cHeight = 0;
+      for (let i = 0; i < cLayers.length; i++) {
+        cHeight += cLayers[i].height;
+        if (i < cLayers.length - 1) cHeight += gap;
+      }
+
+      // 统计该柜的产品重量和体积 / Calc per-container weight & volume
+      let cBoxWeight = 0;
+      for (const layer of cLayers) {
+        for (const lb of layer.boxes) {
+          const orig = r.boxInfos.find(b => b.name === lb.name);
+          cBoxWeight += (orig ? orig.weight : 0) * lb.qty;
+        }
+      }
+      const cVolumeM3 = (r.container.length * r.container.width * cHeight) / 1e9;
+
+      lt += `<h4 style="font-size:13px;color:#475569;margin:12px 0 6px;font-weight:600">${r.contCount > 1 ? `柜/Container ${ci+1}: ` : ''}${r.container.length}&times;${r.container.width}&times;${cHeight}mm &mdash; <span style="color:#dc2626;font-weight:700">毛重/Gross: ${cBoxWeight.toFixed(1)}kg</span> &mdash; <span style="color:#2563eb;font-weight:700">体积/Vol: ${cVolumeM3.toFixed(3)}m&sup3;</span></h4>`;
+      lt += `<table class="layer-table"><thead><tr><th>层号/Layer#</th><th>纸箱摆放/Box Layout</th><th>排列/Layout</th><th>层高/H</th></tr></thead><tbody>`;
+
+      for (let li = 0; li < cLayers.length; li++) {
+        const layer = cLayers[li];
+        let boxDesc = '';
+        let dimDesc = '';
+        for (const lb of layer.boxes) {
+          const tag = TAG_COLORS[lb.tagIdx % TAG_COLORS.length];
+          const rl = lb.layout.rotated ? lb.w : lb.l;
+          const rw = lb.layout.rotated ? lb.l : lb.w;
+          const realQty = lb.isStacked ? lb.qty * lb.stack : lb.qty;
+          const stackNote = lb.isStacked ? ` [${lb.stack}层叠放/×${lb.stack}]` : '';
+          boxDesc += `<span class="layer-tag ${tag}">${lb.name} &times;${realQty} (${rl}&times;${rw}mm)${stackNote}</span>`;
+        }
+        if (layer.boxes.length === 1 && layer.boxes[0].layout) {
+          const lb = layer.boxes[0];
+          dimDesc = `${lb.layout.cols}列&times;${lb.layout.rows}行 | ${lb.layout.cols}cols&times;${lb.layout.rows}rows`;
+        } else if (layer.boxes.length > 1) {
+          dimDesc = '混合摆放/Mixed';
+        }
+        // 合并连续相同层
+        let runEnd = li;
+        while (runEnd + 1 < cLayers.length
+               && cLayers[runEnd + 1].height === layer.height
+               && layerSignature(cLayers[runEnd + 1]) === layerSignature(layer)) {
+          runEnd++;
+        }
+        const layerNumLabel = (li === runEnd)
+          ? `第${li + 1}层 / L${li + 1}`
+          : `第${li + 1}-${runEnd + 1}层 / L${li + 1}-L${runEnd + 1}`;
+        lt += `<tr><td class="layer-num">${layerNumLabel}</td><td>${boxDesc}</td><td>${dimDesc}</td><td>${layer.height}mm</td></tr>`;
+        li = runEnd;
+      }
+      lt += `</tbody></table>`;
+    }
+    layerDiv.innerHTML = lt;
+    layerDiv.appendChild(heightBar);
+    section.appendChild(layerDiv);
+
+    // 分组示意图（按层）
+    const allContLayerRefs = [];
+    for (let ci = 0; ci < r.contLayers.length; ci++) {
+      for (let li = 0; li < r.contLayers[ci].length; li++) {
+        allContLayerRefs.push({ pi: ci, li, layer: r.contLayers[ci][li] });
+      }
+    }
+    const contLayoutGroups = [];
+    for (const ref of allContLayerRefs) {
+      const sig = layerSignature(ref.layer);
+      let group = contLayoutGroups.find(g => g.sig === sig);
+      if (!group) { group = { sig, refs: [], layer: ref.layer }; contLayoutGroups.push(group); }
+      group.refs.push(ref);
+    }
+
+    if (contLayoutGroups.length > 0) {
+      const ds = document.createElement('div');
+      ds.className = 'diagram-section';
+      ds.style.marginTop = '16px';
+      ds.innerHTML = `<h4 style="font-size:14px;color:#475569;margin-bottom:10px;width:100%">摆放示意图 / Per-Layer Layout Diagrams</h4>`;
+      for (const group of contLayoutGroups) {
+        const rangeLabel = formatLayerRange(group.refs, '柜/Container', r.contCount > 1);
+        const layer = group.layer;
+        if (layer.boxes.length === 1) {
+          const lb = layer.boxes[0];
+          const rl = lb.layout.rotated ? lb.w : lb.l;
+          const rw = lb.layout.rotated ? lb.l : lb.w;
+          // 截取前 qty 个 positions 避免 SVG 显示超出实际数量的箱子
+          // 给 positions 加上 tagIdx, 颜色按产品区分
+          const actualPositions = (lb.layout.positions || fillBlock(0, 0, r.container.length, r.container.width, rl, rw, lb.layout.rotated || false)).slice(0, lb.qty).map(p => ({ ...p, tagIdx: lb.tagIdx }));
+          const trimmedLayout = { ...lb.layout, positions: actualPositions, count: lb.qty };
+          ds.innerHTML += `<div class="diagram-box"><div class="diagram-title">${rangeLabel} &mdash; ${lb.name} &times;${lb.qty}</div>${renderTopDown(trimmedLayout, r.container.length, r.container.width, rl, rw, { name: lb.name, l: lb.l, w: lb.w, tagIdx: lb.tagIdx })}</div>`;
+        } else {
+          const allPos = [];
+          for (const lb of layer.boxes) {
+            for (const p of (lb.layout.positions || [])) {
+              allPos.push({ ...p, tagIdx: lb.tagIdx });
+            }
+          }
+          const boxDesc = layer.boxes.map(b => {
+            const rq = b.isStacked ? b.qty * b.stack : b.qty;
+            return `${b.name}&times;${rq}${b.isStacked ? '(叠×'+b.stack+')' : ''}`;
+          }).join(' + ');
+          ds.innerHTML += `<div class="diagram-box"><div class="diagram-title">${rangeLabel} &mdash; 混合摆放/Mixed (${boxDesc})</div>${renderMixedLayer(allPos, r.container.length, r.container.width, layer.boxes, true)}</div>`;
+        }
+      }
+      section.appendChild(ds);
+    }
+    el.appendChild(section);
+  }
+}
+
+// ==================== 装柜(读取打托结果 / Pallet loading) ====================
+// 固定容量上限: 每个柜在"单一种托盘"时最多可放托盘数 / Fixed capacity per container (uniform load)
+const PALLET_CAP = {
+  '20ft': { '1200x1000': 10, '1300x1100': 8 },
+  '40ft': { '1200x1000': 21, '1300x1100': 18 },
+  '40hc': { '1200x1000': 21, '1300x1100': 18 },
+};
+
+function classifyFootprint(pL, pW) {
+  if ((Math.abs(pL - 1200) <= 30 && Math.abs(pW - 1000) <= 30) ||
+      (Math.abs(pL - 1000) <= 30 && Math.abs(pW - 1200) <= 30)) return '1200x1000';
+  if ((Math.abs(pL - 1300) <= 30 && Math.abs(pW - 1100) <= 30) ||
+      (Math.abs(pL - 1100) <= 30 && Math.abs(pW - 1300) <= 30)) return '1300x1100';
+  return (pL * pW) <= 1200 * 1000 ? '1200x1000' : '1300x1100';
+}
+
+function computePalletLoad(contType) {
+  if (!window._lastPalletInfos || window._lastPalletInfos.length === 0) return null;
+
+  const pallets = window._lastPalletInfos.map(pi => ({
+    palletL: pi.palletL, palletW: pi.palletW,
+    pHeight: pi.pHeight, pGrossWt: pi.pGrossWt, pVolumeM3: pi.pVolumeM3,
+    footprint: classifyFootprint(pi.palletL, pi.palletW),
+  }));
+
+  const types = [];
+  if (contType === 'all' || contType === '20ft') types.push('20ft');
+  if (contType === 'all' || contType === '40ft') types.push('40ft');
+  if (contType === 'all' || contType === '40hc') types.push('40hc');
+
+  const allResults = [];
+  for (const tk of types) {
+    const container = CONTAINERS[tk === '20ft' ? 0 : tk === '40ft' ? 1 : 2];
+    const cap1200 = PALLET_CAP[tk]['1200x1000'];
+    const cap1300 = PALLET_CAP[tk]['1300x1100'];
+
+    const fitPallets = pallets.filter(p => p.pHeight <= container.height + 1e-6);
+    const unfit = pallets.filter(p => p.pHeight > container.height + 1e-6);
+
+    // 优先放 1300(占空间大) 再 1200; 同型按高度降序
+    const sorted = [...fitPallets].sort((a, b) => {
+      const aa = a.footprint === '1300x1100' ? 1 : 0;
+      const ba = b.footprint === '1300x1100' ? 1 : 0;
+      if (aa !== ba) return ba - aa;
+      return b.pHeight - a.pHeight;
+    });
+
+    const budgetOf = (fp) => fp === '1300x1100' ? 1 / cap1300 : 1 / cap1200;
+
+    // 贪心装柜: 当前柜放满(预算>=1)自动开下一个 / greedy fill, open next when full
+    const loaded = [];
+    let cur = { pallets: [], budget: 0, cap1200, cap1300 };
+    for (const p of sorted) {
+      const b = budgetOf(p.footprint);
+      if (cur.pallets.length > 0 && cur.budget + b > 1 + 1e-9) {
+        loaded.push(cur);
+        cur = { pallets: [], budget: 0, cap1200, cap1300 };
+      }
+      cur.pallets.push(p);
+      cur.budget += b;
+    }
+    if (cur.pallets.length > 0) loaded.push(cur);
+
+    let totalWeight = 0, totalVolume = 0;
+    for (const c of loaded) {
+      c.weight = c.pallets.reduce((s, p) => s + p.pGrossWt, 0);
+      c.volume = c.pallets.reduce((s, p) => s + p.pVolumeM3, 0);
+      c.count1200 = c.pallets.filter(p => p.footprint === '1200x1000').length;
+      c.count1300 = c.pallets.filter(p => p.footprint === '1300x1100').length;
+      totalWeight += c.weight;
+      totalVolume += c.volume;
+    }
+
+    allResults.push({
+      container, typeKey: tk, cap1200, cap1300,
+      containers: loaded, unfit,
+      totalContainers: loaded.length,
+      totalWeight, totalVolume,
+      totalPallets: fitPallets.length,
+    });
+  }
+  return allResults;
+}
+
+function calculatePalletLoad() {
+  const contType = document.getElementById('contType').value;
+  const el = document.getElementById('multiResults');
+  const errBox = document.getElementById('multiError');
+  errBox.style.display = 'none';
+
+  const results = computePalletLoad(contType);
+  if (!results) {
+    errBox.textContent = '未找到打托结果，请先在「打托」模式点击计算 / No palletize result found. Run 打托 first.';
+    errBox.style.display = 'block';
+    el.innerHTML = '';
+    return;
+  }
+  renderPalletContainerResults(results, contType);
+}
+
+// 在打托结果后自动追加装柜建议 / Auto-append container loading suggestion after palletize
+let _lastSuggContType = 'all'; // 记忆用户上次选择的柜型, 重渲染时恢复 / remember last selection
+function appendContainerSuggestion() {
+  const el = document.getElementById('multiResults');
+  if (!window._lastPalletInfos || window._lastPalletInfos.length === 0) return;
+  const allResults = computePalletLoad('all');
+  if (!allResults) return;
+
+  // 先移除已存在的装柜建议区块, 避免多次计算时重复追加 / remove existing block to avoid duplicates
+  const old = document.getElementById('suggWrapper');
+  if (old && old.parentNode) old.parentNode.removeChild(old);
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'pallet-section';
+  wrapper.id = 'suggWrapper';
+  wrapper.style.marginTop = '22px';
+  wrapper.style.borderTop = '3px dashed #94a3b8';
+  wrapper.style.paddingTop = '16px';
+
+  const header = document.createElement('div');
+  header.style.cssText = 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px';
+  header.innerHTML = `<h2 style="font-size:18px;color:#0f766e;margin:0">📦 装柜建议 / Container Loading <span style="font-size:12px;font-weight:400;color:#64748b">(自动从打托结果生成 / auto-generated)</span></h2>`;
+  const sel = document.createElement('select');
+  sel.id = 'suggContType';
+  sel.style.cssText = 'padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;background:#fff';
+  sel.innerHTML = `<option value="all">对比三种 / All</option><option value="20ft">20尺/20ft</option><option value="40ft">40尺/40ft</option><option value="40hc">40HC</option>`;
+  sel.value = _lastSuggContType; // 恢复上次选择
+  sel.addEventListener('change', () => {
+    _lastSuggContType = sel.value; // 记忆选择
+    const body = wrapper.querySelector('#suggBody');
+    body.innerHTML = '';
+    const res = computePalletLoad(sel.value);
+    if (res) for (const r of res) body.appendChild(buildContainerResultSection(r, sel.value));
+  });
+  header.appendChild(sel);
+  wrapper.appendChild(header);
+
+  const body = document.createElement('div');
+  body.id = 'suggBody';
+  wrapper.appendChild(body);
+  const initial = computePalletLoad(_lastSuggContType);
+  for (const r of initial) body.appendChild(buildContainerResultSection(r, _lastSuggContType));
+
+  el.appendChild(wrapper);
+}
+
+function buildContainerResultSection(r, contType) {
+  const section = document.createElement('div');
+  section.className = 'pallet-section';
+  let h = `<div class="pallet-header"><h2>装柜结果 / Container Loading &mdash; ${r.container.name} ${r.container.length}&times;${r.container.width}&times;${r.container.height}mm</h2>`;
+  h += `<span class="badge ${r.totalContainers > 1 ? 'badge-warn' : ''}">需 ${r.totalContainers} 个柜 / ${r.totalContainers} containers</span></div>`;
+  section.innerHTML = h;
+
+  const summary = document.createElement('div');
+  summary.className = 'result-grid';
+  summary.innerHTML = `
+    <div class="result-card" style="border:2px solid #2563eb;background:#eff6ff">
+      <h3 style="color:#2563eb">总览 / Summary</h3>
+      <div class="stat-row"><span class="stat-label">托盘总数/Pallets</span><span class="stat-value">${r.totalPallets}<span class="unit">托/pc</span></span></div>
+      <div class="stat-row"><span class="stat-label">柜数/Containers</span><span class="stat-value">${r.totalContainers}<span class="unit">个/pc</span></span></div>
+      <div class="stat-row"><span class="stat-label">总毛重/Gross</span><span class="stat-value">${r.totalWeight.toFixed(1)}<span class="unit">kg</span></span></div>
+      <div class="stat-row"><span class="stat-label">总体积/Volume</span><span class="stat-value">${r.totalVolume.toFixed(3)}<span class="unit">m&sup3;</span></span></div>
+      <div class="stat-row"><span class="stat-label">本柜容量/Cap</span><span class="stat-value" style="font-size:12px">1200类 ${r.cap1200} · 1300类 ${r.cap1300}</span></div>
+    </div>`;
+  section.appendChild(summary);
+
+  for (let ci = 0; ci < r.containers.length; ci++) {
+    const c = r.containers[ci];
+    const box = document.createElement('div');
+    box.className = 'diagram-section';
+    box.style.marginTop = '16px';
+    const usedB = (c.budget * 100).toFixed(1);
+    // 只保留标题 + 毛重/体积/利用率; 原"已用容量""实际占用尺寸"两行由示意图呈现, 此处不再重复
+    let title = `<h4 style="font-size:14px;color:#475569;margin:0 0 8px">柜 ${ci + 1}/${r.totalContainers} &mdash; ${r.container.name} (${r.container.length}&times;${r.container.width}&times;${r.container.height}mm)</h4>`;
+    title += `<div class="pallet-count-box" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af">总毛重/Gross: <strong>${c.weight.toFixed(1)} kg</strong> &nbsp;|&nbsp; 总体积/Volume: <strong>${c.volume.toFixed(3)} m&sup3;</strong> &nbsp;|&nbsp; 利用率/Util: <strong>${usedB}%</strong></div>`;
+    box.innerHTML = title;
+    box.innerHTML += renderPalletContainerTopDown(r.container, c.pallets);
+    section.appendChild(box);
+  }
+
+  if (r.unfit.length > 0) {
+    const u = document.createElement('div');
+    u.className = 'pallet-count-box';
+    u.style.cssText = 'margin-top:12px;background:#fef2f2;color:#b91c1c;border-color:#fecaca';
+    u.innerHTML = `⚠ ${r.unfit.length} 托超高无法装入 ${r.container.name}（限高 ${r.container.height}mm），请改用更高柜型 / ${r.unfit.length} pallets exceed height limit.`;
+    section.appendChild(u);
+  }
+
+  return section;
+}
+
+function renderPalletContainerResults(results, contType) {
+  const el = document.getElementById('multiResults');
+  el.innerHTML = '';
+  for (const r of results) {
+    el.appendChild(buildContainerResultSection(r, contType));
+  }
+}
+
+// 装柜摆放示意图(俯视): 在柜底面按真实尺寸摆放托盘, 放不下则缩放示意 / Top-down pallet arrangement
+function renderPalletContainerTopDown(container, pallets) {
+  const L = container.length, W = container.width;
+  const FGAP = 15;
+  const PAD = 34;     // top/bottom margin
+  const LPAD = 60;    // left margin: 给左侧"柜宽 W"灰标留空间, 避免被 viewBox 裁掉
+  const RPAD = 120;   // right margin: 给右侧"实际占用 W"红标留空间
+  const scale = Math.min((680 - 2 * PAD) / L, (340 - 2 * PAD) / W);
+  const ox = LPAD, oy = PAD;
+  const boxW = L * scale, boxH = W * scale;
+
+  const FILL = { '1200x1000': '#dcfce7', '1300x1100': '#dbeafe' };
+  const STROKE = { '1200x1000': '#16a34a', '1300x1100': '#2563eb' };
+
+  // 1) 先尝试真实尺寸货架摆放 / try true-size shelf packing
+  const placed = [];
+  let cx = 0, cy = 0, rowH = 0;
+  for (const p of pallets) {
+    if (cx + p.palletL > L + 1e-6) { cx = 0; cy += rowH + FGAP; rowH = 0; }
+    if (cy + p.palletW > W + 1e-6) break;
+    placed.push({ x: cx, y: cy, l: p.palletL, w: p.palletW, p, schematic: false });
+    cx += p.palletL + FGAP; rowH = Math.max(rowH, p.palletW);
+  }
+
+  let positions, schematic = placed.length < pallets.length;
+  if (!schematic) {
+    positions = placed;
+  } else {
+    // 2) 示意模式: 网格铺满柜底, 显示准确数量 / schematic grid fills floor
+    const n = pallets.length;
+    let cols = Math.ceil(Math.sqrt(n * L / W));
+    cols = Math.max(1, Math.min(cols, n));
+    const rows = Math.ceil(n / cols);
+    positions = pallets.map((p, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      return { x: c * L / cols, y: r * W / rows, l: L / cols, w: W / rows, p, schematic: true };
+    });
+  }
+
+  // 计算实际占用尺寸(摆放托盘的包围盒) / Bounding box of placed pallets
+  let usedL = 0, usedW = 0;
+  for (const pos of positions) {
+    if (pos.x + pos.l > usedL) usedL = pos.x + pos.l;
+    if (pos.y + pos.w > usedW) usedW = pos.y + pos.w;
+  }
+
+  const svgW = ox + boxW + RPAD;
+  // 加高 svgH 以容纳底部红色实际占用标注 + 图例
+  const svgH = oy + boxH + 86;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" style="font-family:-apple-system,sans-serif">`;
+  svg += `<rect x="${ox}" y="${oy}" width="${boxW}" height="${boxH}" fill="#f8fafc" stroke="#334155" stroke-width="2"/>`;
+  // 顶部: 柜长 L (灰) / top: container L (gray)
+  svg += `<line x1="${ox}" y1="${oy - 8}" x2="${ox + boxW}" y2="${oy - 8}" stroke="#475569" stroke-width="1"/>`;
+  svg += `<line x1="${ox}" y1="${oy - 12}" x2="${ox}" y2="${oy - 4}" stroke="#475569" stroke-width="1"/>`;
+  svg += `<line x1="${ox + boxW}" y1="${oy - 12}" x2="${ox + boxW}" y2="${oy - 4}" stroke="#475569" stroke-width="1"/>`;
+  svg += `<text x="${ox + boxW / 2}" y="${oy - 14}" text-anchor="middle" font-size="13" fill="#1e293b" font-weight="600">柜长 L = ${L}mm</text>`;
+  // 左侧: 柜宽 W (灰) / left: container W (gray)
+  svg += `<line x1="${ox - 28}" y1="${oy}" x2="${ox - 28}" y2="${oy + boxH}" stroke="#475569" stroke-width="1"/>`;
+  svg += `<line x1="${ox - 32}" y1="${oy}" x2="${ox - 24}" y2="${oy}" stroke="#475569" stroke-width="1"/>`;
+  svg += `<line x1="${ox - 32}" y1="${oy + boxH}" x2="${ox - 24}" y2="${oy + boxH}" stroke="#475569" stroke-width="1"/>`;
+  svg += `<text x="${ox - 38}" y="${oy + boxH / 2}" font-size="12" fill="#1e293b" font-weight="600" transform="rotate(-90 ${ox - 38} ${oy + boxH / 2})" text-anchor="middle">柜宽 W = ${W}mm</text>`;
+  // 右侧: 实际占用 W (红) / right: actual used W (red)
+  if (usedW > 0) {
+    const wPy = oy + boxH * (usedW / W);
+    svg += `<line x1="${ox + boxW + 28}" y1="${oy}" x2="${ox + boxW + 28}" y2="${wPy}" stroke="#dc2626" stroke-width="1.5"/>`;
+    svg += `<line x1="${ox + boxW + 24}" y1="${oy}" x2="${ox + boxW + 32}" y2="${oy}" stroke="#dc2626" stroke-width="1.5"/>`;
+    svg += `<line x1="${ox + boxW + 24}" y1="${wPy}" x2="${ox + boxW + 32}" y2="${wPy}" stroke="#dc2626" stroke-width="1.5"/>`;
+    const wMid = (oy + wPy) / 2;
+    svg += `<text x="${ox + boxW + 38}" y="${wMid}" font-size="11" fill="#dc2626" font-weight="600" transform="rotate(-90 ${ox + boxW + 38} ${wMid})" text-anchor="middle">实际占用 ${usedW}mm</text>`;
+  }
+  // 底部: 实际占用 L (红) / bottom: actual used L (red)
+  if (usedL > 0) {
+    const lPx = ox + boxW * (usedL / L);
+    svg += `<line x1="${ox}" y1="${oy + boxH + 18}" x2="${lPx}" y2="${oy + boxH + 18}" stroke="#dc2626" stroke-width="1.5"/>`;
+    svg += `<line x1="${ox}" y1="${oy + boxH + 13}" x2="${ox}" y2="${oy + boxH + 23}" stroke="#dc2626" stroke-width="1.5"/>`;
+    svg += `<line x1="${lPx}" y1="${oy + boxH + 13}" x2="${lPx}" y2="${oy + boxH + 23}" stroke="#dc2626" stroke-width="1.5"/>`;
+    svg += `<text x="${(ox + lPx) / 2}" y="${oy + boxH + 33}" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="600">实际占用 ${usedL}mm</text>`;
+  }
+
+  const labelShort = { '1200x1000': '1.2', '1300x1100': '1.3' };
+  positions.forEach((pos, i) => {
+    const px = ox + pos.x * scale, py = oy + pos.y * scale;
+    const pw = pos.l * scale, ph = pos.w * scale;
+    const fp = pos.p.footprint;
+    svg += `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" fill="${FILL[fp]}" stroke="${STROKE[fp]}" stroke-width="1.2"/>`;
+    const fs = schematic ? 11 : 12;
+    svg += `<text x="${px + pw / 2}" y="${py + ph / 2 - 2}" text-anchor="middle" font-size="${fs}" fill="#0f172a" font-weight="600">${i + 1}</text>`;
+    // 标注实际占用的托盘长和宽 / label actual pallet L×W (true-size: full dims; schematic: short)
+    const dimText = schematic ? labelShort[fp] + 'm' : (pos.p.palletL + '×' + pos.p.palletW);
+    const dimFs = schematic ? 10 : 9;
+    const dimY = schematic ? py + ph / 2 + 12 : py + ph / 2 + 13;
+    svg += `<text x="${px + pw / 2}" y="${dimY}" text-anchor="middle" font-size="${dimFs}" fill="#475569">${dimText}</text>`;
+  });
+
+  let lx = ox, ly = oy + boxH + 60;
+  svg += `<rect x="${lx}" y="${ly - 10}" width="14" height="14" fill="${FILL['1200x1000']}" stroke="${STROKE['1200x1000']}" stroke-width="1"/>`;
+  svg += `<text x="${lx + 18}" y="${ly + 1}" font-size="12" fill="#334155">1200&times;1000mm (绿/Green) &nbsp; ${positions.filter(p => p.p.footprint === '1200x1000').length} 托</text>`;
+  svg += `<rect x="${lx + 270}" y="${ly - 10}" width="14" height="14" fill="${FILL['1300x1100']}" stroke="${STROKE['1300x1100']}" stroke-width="1"/>`;
+  svg += `<text x="${lx + 288}" y="${ly + 1}" font-size="12" fill="#334155">1300&times;1100mm (蓝/Blue) &nbsp; ${positions.filter(p => p.p.footprint === '1300x1100').length} 托</text>`;
+  if (schematic) {
+    svg += `<text x="${ox}" y="${oy + boxH + 78}" font-size="11" fill="#dc2626">* 示意图: 按容量示意排布, 非精确间隙 / Schematic by capacity</text>`;
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
+// ==================== 预打托计算 ====================
+function runPrePalletCalc(allBoxes, palletType, containers, palletH, gap) {
+  // 自动检测: 尺寸匹配托盘的产品为预打托，其余为散箱 / Auto: pallet-footprint = pre-pallet, rest = loose boxes
+  const prePallets = allBoxes.filter(b => isPrePallet(b));
+  const looseBoxes = allBoxes.filter(b => !isPrePallet(b));
+
+  const errBox = document.getElementById('multiError');
+  errBox.style.display = 'none';
+
+  // 新托盘尺寸列表 / New pallet sizes to try
+  let newPalletSizes = [];
+  if (palletType === 'auto' || palletType === 'both') newPalletSizes = PALLETS.slice();
+  else if (palletType === '1200') newPalletSizes = [PALLETS[0]];
+  else if (palletType === '1300') newPalletSizes = [PALLETS[1]];
+
+  const ppL = prePallets.length ? prePallets[0].l : 0, ppW = prePallets.length ? prePallets[0].w : 0;
+  const allResults = [];
+
+  for (const newPallet of newPalletSizes) {
+    const npL = newPallet.length, npW = newPallet.width;
+    for (const container of containers) {
+      const maxH = container.height;
+      const floorPositions = [];
+
+      // Step 1: Process pre-pallet products — stack pairs if 2×H ≤ maxH
+      for (const pp of prePallets) {
+        const stackable = (pp.h * 2) <= maxH;
+        if (stackable) {
+          const pairs = Math.floor(pp.qty / 2);
+          const singles = pp.qty % 2;
+          for (let i = 0; i < pairs; i++) {
+            floorPositions.push({
+              kind: 'stacked', product: pp, qty: 2,
+              totalH: pp.h * 2, palletL: pp.l, palletW: pp.w,
+              boxesOnTop: [], weight: pp.weight * 2,
+            });
+          }
+          for (let i = 0; i < singles; i++) {
+            floorPositions.push({
+              kind: 'single_pp', product: pp, qty: 1,
+              totalH: pp.h, palletL: pp.l, palletW: pp.w,
+              boxesOnTop: [], availableH: maxH - pp.h - gap, weight: pp.weight,
+            });
+          }
+        } else {
+          for (let i = 0; i < pp.qty; i++) {
+            floorPositions.push({
+              kind: 'single_pp', product: pp, qty: 1,
+              totalH: pp.h, palletL: pp.l, palletW: pp.w,
+              boxesOnTop: [], availableH: maxH - pp.h - gap, weight: pp.weight,
+            });
+          }
+        }
+      }
+
+      // Step 2: Place loose boxes on single pre-pallet positions
+      // 规则: 整批放入 (不拆分产品到预托+新托) / All-or-nothing: only place if entire qty fits
+      const remainingBoxes = looseBoxes.map(b => ({ ...b }));
+      const singles = floorPositions.filter(fp => fp.kind === 'single_pp')
+        .sort((a, b) => b.availableH - a.availableH);
+
+      for (const fp of singles) {
+        let availH = fp.availableH;
+        if (availH <= 0) continue;
+
+        const sortedBoxes = [...remainingBoxes]
+          .filter(b => b.qty > 0)
+          .sort((a, b) => a.qty - b.qty || a.h - b.h);
+
+        let placedAny = false;
+        // Pass 1: all-or-nothing — 整批放入, 最后一层未满时从后续 boxType 借箱子填满 / borrow from later boxTypes to fill last layer
+        for (let si = 0; si < sortedBoxes.length; si++) {
+          const boxType = sortedBoxes[si];
+          if (boxType.qty <= 0 || availH < boxType.h + gap) continue;
+          const layout = findBestLayout(fp.palletL, fp.palletW, boxType.l, boxType.w);
+          if (layout.count === 0) continue;
+          const maxLayers = Math.floor((availH + gap) / (boxType.h + gap));
+          if (maxLayers <= 0) continue;
+          const perPallet = layout.count * maxLayers;
+          if (boxType.qty > perPallet) continue; // 整批放不下则跳过
+
+          const assign = boxType.qty;
+          const layersUsed = Math.ceil(assign / layout.count);
+          const actualH = layersUsed * boxType.h + (layersUsed - 1) * gap;
+          const origQty = boxType.qty;
+
+          // 混合填满最后一层: 如果最后一层未满 perLayer, 从后续 boxType 借
+          const mixedFill = []; // [{ box, qty, layout }]
+          const lastLayerQty = layersUsed > 0 ? (assign - layout.count * (layersUsed - 1)) : 0;
+          if (layersUsed > 0 && lastLayerQty < layout.count) {
+            let slotsLeft = layout.count - lastLayerQty;
+            const mainH = boxType.h;
+            for (let sj = si + 1; sj < sortedBoxes.length && slotsLeft > 0; sj++) {
+              const otherBox = sortedBoxes[sj];
+              if (otherBox.qty <= 0) continue;
+              // 副 boxType 高度不超过主 (gap 内可接受)
+              if (otherBox.h > mainH + gap) continue;
+              const otherLayout = findBestLayout(fp.palletL, fp.palletW, otherBox.l, otherBox.w);
+              if (otherLayout.count === 0) continue;
+              const fillQty = Math.min(otherBox.qty, slotsLeft, otherLayout.count);
+              if (fillQty <= 0) continue;
+              mixedFill.push({ box: otherBox, qty: fillQty, layout: otherLayout });
+              otherBox.qty -= fillQty; // 提前扣减, 后续 boxType 不会再装这批
+              fp.weight += otherBox.weight * fillQty; // 借来填满的箱子重量也计入本托
+              slotsLeft -= fillQty;
+            }
+          }
+
+          fp.boxesOnTop.push({ box: { ...boxType, qty: origQty }, qty: assign, layers: layersUsed, perLayer: layout.count, height: actualH, mixedFill });
+          fp.totalH += actualH + gap;
+          fp.weight += boxType.weight * assign;
+          availH -= actualH + gap;
+          boxType.qty -= assign;
+          placedAny = true;
+        }
+
+        // Pass 2: fallback — 如果整批都没放下, greedy填满避免浪费
+        if (!placedAny) {
+          const sortedP2 = [...remainingBoxes]
+            .filter(b => b.qty > 0)
+            .sort((a, b) => a.qty - b.qty || a.h - b.h);
+          for (let si = 0; si < sortedP2.length; si++) {
+            const boxType = sortedP2[si];
+            if (boxType.qty <= 0 || availH < boxType.h + gap) continue;
+            const layout = findBestLayout(fp.palletL, fp.palletW, boxType.l, boxType.w);
+            if (layout.count === 0) continue;
+            const maxLayers = Math.floor((availH + gap) / (boxType.h + gap));
+            if (maxLayers <= 0) continue;
+            const perPallet = layout.count * maxLayers;
+            const assign = Math.min(boxType.qty, perPallet);
+            if (assign <= 0) continue;
+            const layersUsed = Math.ceil(assign / layout.count);
+            const actualH = layersUsed * boxType.h + (layersUsed - 1) * gap;
+            const origQty = boxType.qty;
+            // 混合填满最后一层
+            const mixedFill = [];
+            const lastLayerQty = layersUsed > 0 ? (assign - layout.count * (layersUsed - 1)) : 0;
+            if (layersUsed > 0 && lastLayerQty < layout.count) {
+              let slotsLeft = layout.count - lastLayerQty;
+              const mainH = boxType.h;
+              for (let sj = si + 1; sj < sortedP2.length && slotsLeft > 0; sj++) {
+                const otherBox = sortedP2[sj];
+                if (otherBox.qty <= 0) continue;
+                if (otherBox.h > mainH + gap) continue;
+                const otherLayout = findBestLayout(fp.palletL, fp.palletW, otherBox.l, otherBox.w);
+                if (otherLayout.count === 0) continue;
+                const fillQty = Math.min(otherBox.qty, slotsLeft, otherLayout.count);
+                if (fillQty <= 0) continue;
+                mixedFill.push({ box: otherBox, qty: fillQty, layout: otherLayout });
+                otherBox.qty -= fillQty;
+                fp.weight += otherBox.weight * fillQty;
+                slotsLeft -= fillQty;
+              }
+            }
+            fp.boxesOnTop.push({ box: { ...boxType, qty: origQty }, qty: assign, layers: layersUsed, perLayer: layout.count, height: actualH, mixedFill });
+            fp.totalH += actualH + gap;
+            fp.weight += boxType.weight * assign;
+            availH -= actualH + gap;
+            boxType.qty -= assign;
+          }
+        }
+      }
+
+      // Step 3: Remaining loose boxes → new pallets (MIXED multi-type packing)
+      // 混合打托: 同一托盘放多种产品, 最大化空间利用
+      const newPallets = [];
+      const availNewH = maxH - palletH;
+      let safetyCount = 0;
+
+      while (remainingBoxes.some(b => b.qty > 0) && safetyCount < 200) {
+        safetyCount++;
+        let palletBoxes = [];
+        let usedH = 0;
+        let palletWeight = 25;
+        let availH = availNewH;
+        let placedAny = false;
+
+        const sorted = [...remainingBoxes]
+          .filter(b => b.qty > 0)
+          .sort((a, b) => a.qty - b.qty || a.h - b.h);
+
+        for (let si = 0; si < sorted.length; si++) {
+          const boxType = sorted[si];
+          if (boxType.qty <= 0 || availH < boxType.h + gap) continue;
+          const layout = findBestLayout(npL, npW, boxType.l, boxType.w);
+          if (layout.count === 0) continue;
+          const maxLayers = Math.floor((availH + gap) / (boxType.h + gap));
+          if (maxLayers <= 0) continue;
+          const perPallet = layout.count * maxLayers;
+          const assign = Math.min(boxType.qty, perPallet);
+          if (assign <= 0) continue;
+          const layersUsed = Math.ceil(assign / layout.count);
+          const actualH = layersUsed * boxType.h + (layersUsed - 1) * gap;
+          const origQty = boxType.qty;
+          // 混合填满最后一层: 从后续 boxType 借箱子补齐 (一层放满再放下一层)
+          const mixedFill = [];
+          const lastLayerQty = layersUsed > 0 ? (assign - layout.count * (layersUsed - 1)) : 0;
+          if (layersUsed > 0 && lastLayerQty < layout.count) {
+            let slotsLeft = layout.count - lastLayerQty;
+            const mainH = boxType.h;
+            for (let sj = si + 1; sj < sorted.length && slotsLeft > 0; sj++) {
+              const otherBox = sorted[sj];
+              if (otherBox.qty <= 0) continue;
+              if (otherBox.h > mainH + gap) continue;
+              const otherLayout = findBestLayout(npL, npW, otherBox.l, otherBox.w);
+              if (otherLayout.count === 0) continue;
+              const fillQty = Math.min(otherBox.qty, slotsLeft, otherLayout.count);
+              if (fillQty <= 0) continue;
+              mixedFill.push({ box: otherBox, qty: fillQty, layout: otherLayout });
+              otherBox.qty -= fillQty; // 提前扣减, 后续 boxType 不会再装这批
+              palletWeight += otherBox.weight * fillQty; // 借来填满的箱子重量也计入本托
+              slotsLeft -= fillQty;
+            }
+          }
+          palletBoxes.push({ box: { ...boxType, qty: origQty }, qty: assign, layers: layersUsed, perLayer: layout.count, height: actualH, mixedFill });
+          usedH += actualH + gap;
+          palletWeight += boxType.weight * assign;
+          availH -= actualH + gap;
+          boxType.qty -= assign;
+          placedAny = true;
+        }
+
+        if (!placedAny) break;
+
+        newPallets.push({
+          kind: 'new_pallet', palletL: npL, palletW: npW, palletH,
+          totalH: palletH + usedH,
+          boxesOnTop: palletBoxes,
+          weight: palletWeight,
+        });
+      }
+
+      // Step 4: Floor capacity — use larger of pre-pallet & new pallet dims
+      const allPositions = [...floorPositions, ...newPallets];
+      const floorL = Math.max(ppL, npL), floorW = Math.max(ppW, npW);
+      let floorCap = 0, floorCols = 0, floorRows = 0, floorPL = floorL, floorPW = floorW;
+      for (const [pl, pw] of [[floorL, floorW], [floorW, floorL]]) {
+        const cols = Math.floor(container.length / pl);
+        const rows = Math.floor(container.width / pw);
+        if (cols * rows > floorCap) { floorCap = cols * rows; floorCols = cols; floorRows = rows; floorPL = pl; floorPW = pw; }
+      }
+      const containersNeeded = floorCap > 0 ? Math.ceil(allPositions.length / floorCap) : 999;
+
+      let totalWeight = 0, totalVolume = 0;
+      for (const fp of allPositions) {
+        totalWeight += fp.weight;
+        totalVolume += (fp.palletL * fp.palletW * fp.totalH) / 1e9;
+      }
+
+      allResults.push({ container, floorPositions: allPositions, floorCap, floorCols, floorRows, floorPL, floorPW, containersNeeded, totalWeight, totalVolume, palletH, gap, newPalletName: newPallet.name, prePallets, looseBoxes });
+    }
+  }
+
+  // 标注全局体积最小方案 / Mark globally-minimum-volume plan
+  let minVol = Infinity;
+  for (const r of allResults) if (r.totalVolume < minVol) minVol = r.totalVolume;
+  for (const r of allResults) r.isMinVolume = (Math.abs(r.totalVolume - minVol) < 1e-9);
+
+  // 自动选优: 每种柜型选体积最小的新托盘 / Auto: pick min volume per container
+  let displayResults = allResults;
+  if (palletType === 'auto' && newPalletSizes.length > 1) {
+    const bestPerContainer = {};
+    for (const r of allResults) {
+      if (!bestPerContainer[r.container.name] || r.totalVolume < bestPerContainer[r.container.name].totalVolume) {
+        bestPerContainer[r.container.name] = r;
+      }
+    }
+    displayResults = Object.values(bestPerContainer);
+    window._multiAutoNote = `已自动选择总体积最小方案 / Auto-selected minimum-volume plan`;
+  } else {
+    window._multiAutoNote = '';
+  }
+
+  renderPrePalletResults(displayResults, palletType);
+  appendContainerSuggestion();
+}
+
+// ==================== 预打托渲染 ====================
+function renderPrePalletResults(allResults, palletType) {
+  window._lastPalletInfos = []; // 供装柜模式读取打托结果（累积所有结果显示的托盘）
+  const el = document.getElementById('multiResults');
+  el.innerHTML = '';
+
+  // 顶部 banner 在所有 section 渲染完后, 用每托 pGrossWt/pVolumeM3 之和统一插入
+  // (fp.totalH 不含 mixedFill 借箱的高度修正, 直接 sum fp.totalH 会与每托显示不一致)
+  const sectionStartIdx = el.children.length;
+  const minBadge = `<span style="background:#dcfce7;color:#16a34a;border:1px solid #16a34a;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap">✅ 总体积最小 / Min Vol</span>`;
+
+  for (const r of allResults) {
+    const section = document.createElement('div');
+    section.className = 'pallet-section';
+    const maxH = r.container.height;
+
+    let html = `<div class="pallet-header"><h2>打托方案 / Pallet Plan &mdash; ${r.container.name}</h2>`;
+    html += `<span class="badge badge-auto">${r.container.length}&times;${r.container.width}&times;${maxH}mm</span>`;
+    if (r.newPalletName) html += `<span class="badge badge-warn">新托盘/New: ${r.newPalletName}</span>`;
+    if (r.isMinVolume) html += ` ${minBadge}`;
+    if (palletType === 'auto' && window._multiAutoNote) html += `<span class="badge badge-auto">自动/Auto</span><span class="auto-note">${window._multiAutoNote}</span>`;
+    html += `</div>`;
+
+    // 统计每种产品的纸箱数（按预托上 vs 新托盘） / Per-product box allocation stats
+    const productStats = {}; // name -> { pp }
+    for (const pp of (r.prePallets || [])) {
+      productStats[pp.name] = { kind: 'pp', pp };
+    }
+    const boxStats = {}; // name -> { box, ppQty, newQty, totalQty }
+    for (const fp of r.floorPositions) {
+      for (const bt of fp.boxesOnTop) {
+        if (!boxStats[bt.box.name]) boxStats[bt.box.name] = { box: bt.box, ppQty: 0, newQty: 0 };
+        if (fp.kind === 'single_pp') boxStats[bt.box.name].ppQty += bt.qty;
+        else if (fp.kind === 'new_pallet') boxStats[bt.box.name].newQty += bt.qty;
+      }
+    }
+    for (const name in boxStats) {
+      const bs = boxStats[name];
+      bs.totalQty = bs.ppQty + bs.newQty;
+    }
+
+    // Summary cards — 每种产品一张卡 + 总览卡
+    html += `<div class="result-grid">`;
+
+    // 预打托产品卡
+    for (const name in productStats) {
+      const ps = productStats[name];
+      const pp = ps.pp;
+
+      html += `<div class="result-card"><h3>${pp.name} <span style="font-size:12px;color:#16a34a;background:#dcfce7;padding:2px 6px;border-radius:4px;margin-left:4px">预打托/Pre-pallet</span></h3>`;
+      html += `<div class="stat-row"><span class="stat-label">尺寸/Size</span><span class="stat-value">${pp.l}&times;${pp.w}&times;${pp.h}<span class="unit">mm</span></span></div>`;
+      html += `<div class="stat-row"><span class="stat-label">单重/Unit Wt</span><span class="stat-value">${pp.weight}<span class="unit">kg</span></span></div>`;
+      html += `<div class="stat-row"><span class="stat-label">数量/Qty</span><span class="stat-value">${pp.qty}<span class="unit">件/pc</span></span></div>`;
+      html += `<div class="stat-row"><span class="stat-label">小计/Subtotal</span><span class="stat-value">${(pp.weight * pp.qty).toFixed(1)}<span class="unit">kg</span></span></div>`;
+      html += `</div>`;
+    }
+
+    // 纸箱产品卡
+    for (const name in boxStats) {
+      const bs = boxStats[name];
+      const b = bs.box;
+      const alloc = [];
+      if (bs.ppQty > 0) alloc.push(`预托上 ${bs.ppQty}`);
+      if (bs.newQty > 0) alloc.push(`新托盘 ${bs.newQty}`);
+      const allocText = alloc.length > 0 ? alloc.join(' / ') : '未分配';
+
+      html += `<div class="result-card"><h3>${b.name}</h3>`;
+      html += `<div class="stat-row"><span class="stat-label">尺寸/Size</span><span class="stat-value">${b.l}&times;${b.w}&times;${b.h}<span class="unit">mm</span></span></div>`;
+      html += `<div class="stat-row"><span class="stat-label">单重/Unit Wt</span><span class="stat-value">${b.weight}<span class="unit">kg</span></span></div>`;
+      html += `<div class="stat-row"><span class="stat-label">数量/Qty</span><span class="stat-value">${b.qty}<span class="unit">箱/ctns</span></span></div>`;
+      html += `<div class="stat-row"><span class="stat-label">小计/Subtotal</span><span class="stat-value">${(b.weight * b.qty).toFixed(1)}<span class="unit">kg</span></span></div>`;
+      html += `<div class="stat-row"><span class="stat-label">分配/Allocation</span><span class="stat-value" style="font-size:12px">${allocText}</span></div>`;
+      html += `</div>`;
+    }
+
+    // 总览卡片
+    html += `<div class="result-card" style="border:2px solid #2563eb;background:#eff6ff">`;
+    html += `<h3 style="color:#2563eb">打托总览 / Pallet Summary</h3>`;
+    html += `<div class="stat-row" style="border-top:1px solid #cbd5e1;margin-top:6px;padding-top:6px"><span class="stat-label" style="color:#1e293b;font-weight:600">总毛重/Gross Wt</span><span class="stat-value" style="color:#dc2626;font-weight:700">${r.totalWeight.toFixed(1)}<span class="unit">kg</span></span></div>`;
+    html += `<div class="stat-row"><span class="stat-label">总体积/Volume</span><span class="stat-value">${r.totalVolume.toFixed(3)}<span class="unit">m&sup3;</span></span></div>`;
+    html += `</div></div>`;
+
+    // ====== 层分配详情（紧凑）/ Layer Assignment (Compact) ======
+    // 把每个地面位 fp 转换为 palletInfo (layers 结构), 预打托 = 第1层
+    // 每层带 gapAbove 标志 (该层之上是否需留 gap)
+    const palletInfos = r.floorPositions.map(fp => {
+      const layers = [];
+      if (fp.kind === 'stacked') {
+        // 摞叠×2 = 2 层相同的预打托, 层间无 gap
+        const layout = findBestLayout(fp.palletL, fp.palletW, fp.product.l, fp.product.w);
+        const ppLayer = {
+          height: fp.product.h, gapAbove: false,
+          boxes: [{
+            name: fp.product.name, qty: 1, l: fp.product.l, w: fp.product.w, h: fp.product.h,
+            layout, tagIdx: fp.product.tagIdx ?? 0,
+          }]
+        };
+        const ppLayer2 = { ...ppLayer, gapAbove: false };
+        layers.push(ppLayer, ppLayer2);
+      } else if (fp.kind === 'single_pp') {
+        // 第1层: 预打托 (之上留 gap), 后续层: boxesOnTop 展开为多层
+        const ppLayout = findBestLayout(fp.palletL, fp.palletW, fp.product.l, fp.product.w);
+        layers.push({
+          height: fp.product.h, gapAbove: true,
+          boxes: [{
+            name: fp.product.name, qty: 1, l: fp.product.l, w: fp.product.w, h: fp.product.h,
+            layout: ppLayout, tagIdx: fp.product.tagIdx ?? 0,
+          }]
+        });
+        for (const bt of fp.boxesOnTop) {
+          const layout = findBestLayout(fp.palletL, fp.palletW, bt.box.l, bt.box.w);
+          for (let i = 0; i < bt.layers; i++) {
+            // 每层实际装入数: 前 layers-1 层满 perLayer, 最后一层 = 零数
+            const remaining = bt.qty - bt.perLayer * i;
+            const qtyInLayer = Math.min(bt.perLayer, remaining);
+            if (qtyInLayer <= 0) continue;
+            const layerLayout = { ...layout, count: qtyInLayer, positions: (layout.positions || []).slice(0, qtyInLayer) };
+            const isLastLayer = i === bt.layers - 1;
+            const layerBoxes = [{
+              name: bt.box.name, qty: qtyInLayer, l: bt.box.l, w: bt.box.w, h: bt.box.h,
+              layout: layerLayout, tagIdx: bt.box.tagIdx ?? 0,
+            }];
+            let layerH = bt.box.h;
+            // 最后一层: 混合填满(mixedFill 来自 Pass 1 借的箱子)
+            if (isLastLayer && bt.mixedFill && bt.mixedFill.length > 0) {
+              for (const mf of bt.mixedFill) {
+                layerBoxes.push({
+                  name: mf.box.name, qty: mf.qty, l: mf.box.l, w: mf.box.w, h: mf.box.h,
+                  layout: mf.layout, tagIdx: mf.box.tagIdx ?? 0,
+                });
+                layerH = Math.max(layerH, mf.box.h);
+              }
+            }
+            layers.push({
+              height: layerH,
+              gapAbove: true, // 单 bp 内的最后一层也需留 gap 给下一层 (除非是整个 pallet 最末层), 下方统一覆盖最后层
+              boxes: layerBoxes,
+            });
+          }
+        }
+        // 调整: 最后一层不需要 gapAbove
+        if (layers.length > 0) layers[layers.length - 1].gapAbove = false;
+      } else {
+        // new_pallet: 第1层无纸箱 (托盘自重), 后续层: boxesOnTop 展开
+        for (const bt of fp.boxesOnTop) {
+          const layout = findBestLayout(fp.palletL, fp.palletW, bt.box.l, bt.box.w);
+          for (let i = 0; i < bt.layers; i++) {
+            // 每层实际装入数: 前 layers-1 层满 perLayer, 最后一层 = 零数
+            const remaining = bt.qty - bt.perLayer * i;
+            const qtyInLayer = Math.min(bt.perLayer, remaining);
+            if (qtyInLayer <= 0) continue;
+            const layerLayout = { ...layout, count: qtyInLayer, positions: (layout.positions || []).slice(0, qtyInLayer) };
+            const isLastLayer = i === bt.layers - 1;
+            const layerBoxes = [{
+              name: bt.box.name, qty: qtyInLayer, l: bt.box.l, w: bt.box.w, h: bt.box.h,
+              layout: layerLayout, tagIdx: bt.box.tagIdx ?? 0,
+            }];
+            let layerH = bt.box.h;
+            if (isLastLayer && bt.mixedFill && bt.mixedFill.length > 0) {
+              for (const mf of bt.mixedFill) {
+                layerBoxes.push({
+                  name: mf.box.name, qty: mf.qty, l: mf.box.l, w: mf.box.w, h: mf.box.h,
+                  layout: mf.layout, tagIdx: mf.box.tagIdx ?? 0,
+                });
+                layerH = Math.max(layerH, mf.box.h);
+              }
+            }
+            layers.push({
+              height: layerH,
+              gapAbove: true, // 同上, 整体最末层才没有 gap
+              boxes: layerBoxes,
+            });
+          }
+        }
+        if (layers.length > 0) layers[layers.length - 1].gapAbove = false;
+      }
+      return {
+        pi: 0, // 之后会自动填充
+        palletL: fp.palletL, palletW: fp.palletW,
+        // stacked / single_pp: 预打托层计入 layers, palletH=0
+        // new_pallet: 第1层无纸箱, palletH 作为基座
+        palletH: fp.kind === 'new_pallet' ? r.palletH : 0,
+        layers,
+      };
+    });
+    // 填充 pi
+    for (let i = 0; i < palletInfos.length; i++) palletInfos[i].pi = i;
+
+    // 计算每个 palletInfo 的高度/毛重/体积/signature, 用于合并连续相同的托盘
+    for (const pi of palletInfos) {
+      let pHeight = pi.palletH;
+      for (let i = 0; i < pi.layers.length; i++) {
+        pHeight += pi.layers[i].height;
+        if (pi.layers[i].gapAbove && i < pi.layers.length - 1) pHeight += r.gap;
+      }
+      pi.pHeight = pHeight;
+      let pBoxWeight = 0;
+      const fp = r.floorPositions[pi.pi];
+      for (const layer of pi.layers) {
+        for (const lb of layer.boxes) {
+          // 找 box.weight: stacked/single_pp 用 fp.product.weight, 其他用 fp.boxesOnTop[].box.weight
+          let bw = 0;
+          if (fp.kind === 'stacked' || fp.kind === 'single_pp') {
+            if (lb.name === fp.product.name) bw = fp.product.weight;
+          }
+          if (bw === 0) {
+            for (const bt of fp.boxesOnTop) {
+              if (bt.box.name === lb.name) { bw = bt.box.weight; break; }
+              // mixedFill: Pass 1 借来填满最后一层的箱子也需计入重量
+              if (bt.mixedFill) {
+                for (const mf of bt.mixedFill) {
+                  if (mf.box.name === lb.name) { bw = mf.box.weight; break; }
+                }
+              }
+              if (bw !== 0) break;
+            }
+          }
+          pBoxWeight += bw * lb.qty;
+        }
+      }
+      pi.pBoxWeight = pBoxWeight;
+      // 木托盘基重 25kg 只加在"新托盘"(散箱打托)上; 单箱预打托(single_pp/stacked)本身已是托盘, 不再加
+      pi.pGrossWt = pBoxWeight + (fp.kind === 'new_pallet' ? 25 : 0);
+      pi.pVolumeM3 = (pi.palletL * pi.palletW * pHeight) / 1e9;
+      const layerSigs = pi.layers.map(L => layerSignature(L)).join('|');
+      pi.sig = `${pi.palletL}x${pi.palletW}x${pHeight}|${pi.pGrossWt.toFixed(1)}kg|${pi.pVolumeM3.toFixed(3)}m3|${layerSigs}`;
+    }
+    for (const pi of palletInfos) window._lastPalletInfos.push(pi); // 累积供装柜模式读取打托结果
+
+    // 合并连续相同signature的托盘
+    const ppGroups = [];
+    for (const meta of palletInfos) {
+      const last = ppGroups[ppGroups.length - 1];
+      if (last && last.sig === meta.sig) {
+        last.endPi = meta.pi;
+        last.count += 1;
+      } else {
+        ppGroups.push({ startPi: meta.pi, endPi: meta.pi, count: 1, ...meta });
+      }
+    }
+
+    // 顶部信息条: 总箱/总毛重/总托数 — 必须与下方每托 pGrossWt / pVolumeM3 求和完全一致
+    // (用 palletInfos 重算, 避免 fp.totalH 与 pHeight 公式差异导致顶部数字与每托相加不符)
+    let sumGrossWt = 0, sumVol = 0;
+    for (const pi of palletInfos) { sumGrossWt += pi.pGrossWt; sumVol += pi.pVolumeM3; }
+    // 同步覆写 r.totalWeight/r.totalVolume, 让顶部 banner 渲染时 (=循环结束后) 读到 sum-by-pi 值
+    r.totalWeight = sumGrossWt;
+    r.totalVolume = sumVol;
+    const totalLabel = `总毛重/Gross: <strong>${sumGrossWt.toFixed(1)}kg</strong> &mdash; 总体积/Vol: <strong>${sumVol.toFixed(3)}m&sup3;</strong> &mdash; 共 <strong>${palletInfos.length}</strong> 托 / ${palletInfos.length} pallets`;
+    html += `<h3 style="font-size:14px;color:#475569;margin:16px 0 8px">层分配详情（紧凑） / Layer Assignment (Compact)</h3>`;
+    html += `<div class="pallet-count-box">${totalLabel}</div>`;
+
+    for (const g of ppGroups) {
+      const pLayers = g.layers;
+      const pPalletL = g.palletL, pPalletW = g.palletW, pHeight = g.pHeight;
+      const pGrossWt = g.pGrossWt, pVolumeM3 = g.pVolumeM3;
+
+      const rangeLabel = g.count > 1
+        ? `托盘${g.startPi + 1}-托盘${g.endPi + 1} (×${g.count}件)`
+        : `托盘${g.startPi + 1}`;
+      html += `<h4 style="font-size:13px;color:#475569;margin:12px 0 6px;font-weight:600">${rangeLabel}: ${pPalletL}&times;${pPalletW}&times;${pHeight}mm &mdash; <span style="color:#dc2626;font-weight:700">毛重/Gross: ${pGrossWt.toFixed(1)}kg</span> &mdash; <span style="color:#2563eb;font-weight:700">体积/Vol: ${pVolumeM3.toFixed(3)}m&sup3;</span></h4>`;
+      html += `<table class="layer-table"><thead><tr><th>层号/Layer#</th><th>纸箱摆放/Box Layout</th><th>排列/Layout</th><th>层高/H</th></tr></thead><tbody>`;
+
+      for (let li = 0; li < pLayers.length; li++) {
+        const layer = pLayers[li];
+        let boxDesc = '';
+        let dimDesc = '';
+        for (const lb of layer.boxes) {
+          const tag = TAG_COLORS[lb.tagIdx % TAG_COLORS.length];
+          boxDesc += `<span class="layer-tag ${tag}">${lb.name} &times;${lb.qty} (${lb.l}&times;${lb.w}mm)</span>`;
+        }
+        if (layer.boxes.length === 1) {
+          const lb = layer.boxes[0];
+          dimDesc = `${lb.layout.count} 排列/Layout`;
+        } else {
+          dimDesc = '混合摆放/Mixed';
+        }
+        // 合并连续相同层 (signature + height)
+        let runEnd = li;
+        while (runEnd + 1 < pLayers.length
+               && pLayers[runEnd + 1].height === layer.height
+               && layerSignature(pLayers[runEnd + 1]) === layerSignature(layer)) {
+          runEnd++;
+        }
+        const layerNumLabel = (li === runEnd)
+          ? `第${li + 1}层 / L${li + 1}`
+          : `第${li + 1}-${runEnd + 1}层 / L${li + 1}-L${runEnd + 1}`;
+        html += `<tr><td class="layer-num">${layerNumLabel}</td><td>${boxDesc}</td><td>${dimDesc}</td><td>${layer.height}mm</td></tr>`;
+        li = runEnd;
+      }
+      html += `</tbody></table>`;
+    }
+
+    // ====== 摆放示意图 / Layout Diagrams ======
+    // 收集所有 layer 引用, 按 signature 分组 (相同摆放只显示一个)
+    const allLayerRefs = [];
+    for (let pi = 0; pi < palletInfos.length; pi++) {
+      for (let li = 0; li < palletInfos[pi].layers.length; li++) {
+        allLayerRefs.push({ pi, li, layer: palletInfos[pi].layers[li] });
+      }
+    }
+    const layoutGroups = [];
+    for (const ref of allLayerRefs) {
+      const sig = layerSignature(ref.layer);
+      let group = layoutGroups.find(g => g.sig === sig);
+      if (!group) { group = { sig, refs: [], layer: ref.layer, palletL: palletInfos[ref.pi].palletL, palletW: palletInfos[ref.pi].palletW }; layoutGroups.push(group); }
+      group.refs.push(ref);
+    }
+
+    if (layoutGroups.length > 0) {
+      html += `<h3 style="font-size:14px;color:#475569;margin:16px 0 8px">摆放示意图 / Layout Diagrams</h3>`;
+      html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px">`;
+      for (const group of layoutGroups) {
+        const rangeLabel = formatLayerRange(group.refs, '托/Pallet', palletInfos.length > 1);
+        const layer = group.layer;
+        let title, svg;
+        if (layer.boxes.length === 1) {
+          const lb = layer.boxes[0];
+          title = `${rangeLabel} &mdash; ${lb.name} &times;${lb.qty}`;
+          const actualPositions = (lb.layout.positions || []).slice(0, lb.qty).map(p => ({ ...p, tagIdx: lb.tagIdx }));
+          const trimmedLayout = { ...lb.layout, positions: actualPositions, count: lb.qty };
+          svg = renderTopDown(trimmedLayout, group.palletL, group.palletW, lb.l, lb.w, { name: lb.name, l: lb.l, w: lb.w, tagIdx: lb.tagIdx });
+        } else {
+          const allPos = [];
+          for (const lb of layer.boxes) {
+            for (const p of lb.layout.positions) {
+              allPos.push({ ...p, tagIdx: lb.tagIdx });
+            }
+          }
+          title = `${rangeLabel} &mdash; 混合摆放/Mixed`;
+          svg = renderMixedLayer(allPos, group.palletL, group.palletW, layer.boxes, false);
+        }
+        html += `<div class="diagram-box"><div class="diagram-title">${title}</div>${svg}</div>`;
+      }
+      html += `</div>`;
+    }
+
+    section.innerHTML = html;
+    el.appendChild(section);
+  }
+
+  // 第二阶段: 在所有 section 之前插入总体积最小方案横幅 (此时 r.totalVolume 已是每托 pVolumeM3 之和)
+  let bestR2 = allResults[0];
+  for (const r of allResults) if (r.totalVolume < bestR2.totalVolume) bestR2 = r;
+  const bannerDiv = document.createElement('div');
+  bannerDiv.style.cssText = 'background:#f0fdf4;border:1.5px solid #16a34a;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;color:#14532d';
+  let bannerText = `✅ <b>总体积最小方案 / Min-Volume Plan</b>：共 <b>${bestR2.floorPositions.length}</b> 托 · 总体积 <b>${bestR2.totalVolume.toFixed(3)}</b> m&sup3; · 新托盘 <b>${bestR2.newPalletName || '—'}</b> · 柜型 <b>${bestR2.container.name}</b>`;
+  if (palletType === 'auto') bannerText += ` &nbsp;<span style="color:#16a34a;font-weight:600">（已自动选中 / auto-selected）</span>`;
+  bannerDiv.innerHTML = bannerText;
+  if (sectionStartIdx < el.children.length) el.insertBefore(bannerDiv, el.children[sectionStartIdx]);
+  else el.appendChild(bannerDiv);
+}
+
+// ==================== SVG渲染 ====================
+function renderFloorSVG(positions, baseL, baseW, boxL, boxW, bottomLabel, isContainer, boxInfos) {
+  const W = 580, H = 480;
+  const padT = 55, padB = 80, padL = 70, padR = 70;
+  const colors = ['#dcfce7','#dbeafe','#cffafe','#f3e8ff'];
+  const strokes = ['#16a34a','#2563eb','#0891b2','#9333ea'];
+
+  const scale = Math.min((W - padL - padR) / baseL, (H - padT - padB) / baseW);
+  const pw = baseL * scale, ph = baseW * scale;
+  const ox = (W - pw) / 2, oy = padT;
+
+  let actualL = 0, actualW = 0;
+  for (const p of positions) {
+    actualL = Math.max(actualL, p.x + p.w);
+    actualW = Math.max(actualW, p.y + p.h);
+  }
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:${W}px;background:#f8fafc;border-radius:8px">`;
+  svg += `<rect x="${ox}" y="${oy}" width="${pw}" height="${ph}" fill="${isContainer?'#f0fdf4':'#f1f5f9'}" stroke="${isContainer?'#16a34a':'#cbd5e1'}" stroke-width="2" rx="2"/>`;
+
+  for (const p of positions) {
+    // 按产品tagIdx着色 - 同款产品同色 (consistent color per product)
+    const idx = (p.tagIdx !== undefined && p.tagIdx !== null) ? p.tagIdx : 0;
+    const fc = colors[idx % colors.length];
+    const sc = strokes[idx % strokes.length];
+    const bx = ox + p.x * scale, by = oy + p.y * scale;
+    const bw = p.w * scale, bh = p.h * scale;
+    svg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fc}" stroke="${sc}" stroke-width="1" rx="1"/>`;
+
+    if (bw > 28 && bh > 28) {
+      svg += `<text x="${(bx+bw/2).toFixed(1)}" y="${(by+bh-5).toFixed(1)}" text-anchor="middle" font-size="9" fill="${sc}" font-weight="600">${Math.round(p.w)}</text>`;
+      svg += `<text x="${(bx+bw-5).toFixed(1)}" y="${(by+bh/2+3).toFixed(1)}" text-anchor="middle" font-size="9" fill="${sc}" font-weight="600" transform="rotate(-90,${(bx+bw-5).toFixed(1)},${(by+bh/2+3).toFixed(1)})">${Math.round(p.h)}</text>`;
+    }
+  }
+
+  // 基准尺寸: 上方标长(灰色), 左侧标宽(灰色)
+  svg += `<line x1="${ox}" y1="${oy-16}" x2="${ox+pw}" y2="${oy-16}" stroke="#94a3b8" stroke-width="1"/>`;
+  svg += `<text x="${(ox+pw/2).toFixed(1)}" y="${(oy-22).toFixed(1)}" text-anchor="middle" font-size="11" fill="#94a3b8">${baseL}</text>`;
+  svg += `<line x1="${ox-16}" y1="${oy}" x2="${ox-16}" y2="${oy+ph}" stroke="#94a3b8" stroke-width="1"/>`;
+  svg += `<text x="${(ox-20).toFixed(1)}" y="${(oy+ph/2+4).toFixed(1)}" text-anchor="middle" font-size="11" fill="#94a3b8" transform="rotate(-90,${(ox-20).toFixed(1)},${(oy+ph/2+4).toFixed(1)})">${baseW}</text>`;
+
+  // 实际占用: 下方标实际长(红色), 右侧标实际宽(红色)
+  if (actualL > 0 && actualW > 0) {
+    const al = actualL * scale, aw = actualW * scale;
+    if (actualL < baseL || actualW < baseW) {
+      svg += `<rect x="${ox}" y="${oy}" width="${al}" height="${aw}" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,3" rx="1"/>`;
+    }
+    svg += `<line x1="${ox}" y1="${oy+ph+8}" x2="${ox+al}" y2="${oy+ph+8}" stroke="#dc2626" stroke-width="1"/>`;
+    svg += `<text x="${(ox+al/2).toFixed(1)}" y="${(oy+ph+24).toFixed(1)}" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="700">${actualL}</text>`;
+    svg += `<line x1="${ox+pw+8}" y1="${oy}" x2="${ox+pw+8}" y2="${oy+aw}" stroke="#dc2626" stroke-width="1"/>`;
+    svg += `<text x="${(ox+pw+14).toFixed(1)}" y="${(oy+aw/2+4).toFixed(1)}" font-size="11" fill="#dc2626" font-weight="700">${actualW}</text>`;
+  }
+
+  svg += `<text x="${(ox+pw/2).toFixed(1)}" y="${(oy+ph+46).toFixed(1)}" text-anchor="middle" font-size="13" fill="#1e293b" font-weight="600">${bottomLabel}</text>`;
+
+  // 图例: 按产品tagIdx显示 (one color per product)
+  if (boxInfos && boxInfos.length > 0) {
+    let lx2 = ox, ly2 = oy + ph + 62;
+    for (let i = 0; i < boxInfos.length; i++) {
+      const bi = boxInfos[i];
+      const idx = (bi.tagIdx !== undefined && bi.tagIdx !== null) ? bi.tagIdx : i;
+      svg += `<rect x="${lx2}" y="${ly2}" width="12" height="12" fill="${colors[idx % colors.length]}" stroke="${strokes[idx % strokes.length]}" rx="1"/>`;
+      svg += `<text x="${lx2+16}" y="${ly2+10}" font-size="10" fill="#64748b">${bi.name} ${bi.l}&times;${bi.w}mm</text>`;
+      lx2 += 130;
+    }
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderMixedLayer(positions, palletL, palletW, boxInfos, isContainer) {
+  const colors = ['#dcfce7','#dbeafe','#cffafe','#f3e8ff'];
+  const strokes = ['#16a34a','#2563eb','#0891b2','#9333ea'];
+  const W = 580, H = 480;
+  const padT = 55, padB = 80, padL = 70, padR = 70;
+
+  const scale = Math.min((W - padL - padR) / palletL, (H - padT - padB) / palletW);
+  const pw = palletL * scale, ph = palletW * scale;
+  const ox = (W - pw) / 2, oy = padT;
+
+  let actualL = 0, actualW = 0;
+  for (const p of positions) {
+    actualL = Math.max(actualL, p.x + p.w);
+    actualW = Math.max(actualW, p.y + p.h);
+  }
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:${W}px;background:#f8fafc;border-radius:8px">`;
+  svg += `<rect x="${ox}" y="${oy}" width="${pw}" height="${ph}" fill="${isContainer?'#f0fdf4':'#f1f5f9'}" stroke="${isContainer?'#16a34a':'#cbd5e1'}" stroke-width="2" rx="2"/>`;
+
+  for (const p of positions) {
+    const c = colors[p.tagIdx % colors.length];
+    const s = strokes[p.tagIdx % strokes.length];
+    const bx = ox + p.x * scale, by = oy + p.y * scale;
+    const bw = p.w * scale, bh = p.h * scale;
+    svg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${c}" stroke="${s}" stroke-width="1" rx="1"/>`;
+
+    if (bw > 28 && bh > 28) {
+      svg += `<text x="${(bx+bw/2).toFixed(1)}" y="${(by+bh-5).toFixed(1)}" text-anchor="middle" font-size="9" fill="${s}" font-weight="600">${Math.round(p.w)}</text>`;
+      svg += `<text x="${(bx+bw-5).toFixed(1)}" y="${(by+bh/2+3).toFixed(1)}" text-anchor="middle" font-size="9" fill="${s}" font-weight="600" transform="rotate(-90,${(bx+bw-5).toFixed(1)},${(by+bh/2+3).toFixed(1)})">${Math.round(p.h)}</text>`;
+      if (p.stack > 1) {
+        svg += `<text x="${(bx+bw/2).toFixed(1)}" y="${(by+bh/2+4).toFixed(1)}" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="700">×${p.stack}</text>`;
+      }
+    }
+  }
+
+  // 基准尺寸
+  svg += `<line x1="${ox}" y1="${oy-16}" x2="${ox+pw}" y2="${oy-16}" stroke="#94a3b8" stroke-width="1"/>`;
+  svg += `<text x="${(ox+pw/2).toFixed(1)}" y="${(oy-22).toFixed(1)}" text-anchor="middle" font-size="11" fill="#94a3b8">${palletL}</text>`;
+  svg += `<line x1="${ox-16}" y1="${oy}" x2="${ox-16}" y2="${oy+ph}" stroke="#94a3b8" stroke-width="1"/>`;
+  svg += `<text x="${(ox-20).toFixed(1)}" y="${(oy+ph/2+4).toFixed(1)}" text-anchor="middle" font-size="11" fill="#94a3b8" transform="rotate(-90,${(ox-20).toFixed(1)},${(oy+ph/2+4).toFixed(1)})">${palletW}</text>`;
+
+  // 实际占用
+  if (actualL > 0 && actualW > 0) {
+    const al = actualL * scale, aw = actualW * scale;
+    if (actualL < palletL || actualW < palletW) {
+      svg += `<rect x="${ox}" y="${oy}" width="${al}" height="${aw}" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,3" rx="1"/>`;
+    }
+    svg += `<line x1="${ox}" y1="${oy+ph+8}" x2="${ox+al}" y2="${oy+ph+8}" stroke="#dc2626" stroke-width="1"/>`;
+    svg += `<text x="${(ox+al/2).toFixed(1)}" y="${(oy+ph+24).toFixed(1)}" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="700">${actualL}</text>`;
+    svg += `<line x1="${ox+pw+8}" y1="${oy}" x2="${ox+pw+8}" y2="${oy+aw}" stroke="#dc2626" stroke-width="1"/>`;
+    svg += `<text x="${(ox+pw+14).toFixed(1)}" y="${(oy+aw/2+4).toFixed(1)}" font-size="11" fill="#dc2626" font-weight="700">${actualW}</text>`;
+  }
+
+  const realBoxCount = positions.reduce((s, p) => s + (p.stack || 1), 0);
+  svg += `<text x="${(ox+pw/2).toFixed(1)}" y="${(oy+ph+46).toFixed(1)}" text-anchor="middle" font-size="13" fill="#1e293b" font-weight="600">${realBoxCount} 箱/层 (混合/Mixed) | boxes/layer</text>`;
+
+  // 图例
+  let lx2 = ox, ly2 = oy + ph + 62;
+  for (let i = 0; i < boxInfos.length; i++) {
+    const bi = boxInfos[i];
+    svg += `<rect x="${lx2}" y="${ly2}" width="12" height="12" fill="${colors[bi.tagIdx % colors.length]}" stroke="${strokes[bi.tagIdx % colors.length]}" rx="1"/>`;
+    svg += `<text x="${lx2+16}" y="${ly2+10}" font-size="10" fill="#64748b">${bi.name} ${bi.l}&times;${bi.w}mm</text>`;
+    lx2 += 130;
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderTopDown(layout, palletL, palletW, boxL, boxW, boxInfo) {
+  return renderFloorSVG(layout.positions, palletL, palletW, boxL, boxW, layout.count + ' 箱/层 | boxes/layer', false, boxInfo ? [boxInfo] : null);
+}
+
+// ==================== 读取纸箱数据 ====================
+function readBoxes() {
+  const rows = document.querySelectorAll('#boxTableBody tr');
+  const boxes = [];
+  for (const row of rows) {
+    const name = row.querySelector('.b-name').value || `产品${boxes.length + 1}`;
+    const l = parseFloat(row.querySelector('.b-l').value);
+    const w = parseFloat(row.querySelector('.b-w').value);
+    const h = parseFloat(row.querySelector('.b-h').value);
+    const weight = parseFloat(row.querySelector('.b-weight').value) || 0;
+    const qty = parseInt(row.querySelector('.b-qty').value);
+    if (l > 0 && w > 0 && h > 0 && qty > 0) boxes.push({ name, l, w, h, weight, qty, tagIdx: boxes.length });
+  }
+  const errBox = document.getElementById('multiError');
+  errBox.style.display = 'none';
+  if (boxes.length === 0) { errBox.textContent = '请至少输入一种产品 / Please enter at least one product'; errBox.style.display = 'block'; document.getElementById('multiResults').innerHTML = ''; return null; }
+  return boxes;
+}
+
+// ==================== 事件绑定 ====================
+document.getElementById('calcMultiBtn').addEventListener('click', calculateMulti);
+document.getElementById('calcContBtn').addEventListener('click', function() {
+  const src = document.getElementById('contLoadSource').value;
+  if (src === 'palletize') calculatePalletLoad();
+  else calculateContainer();
+});
+
+document.getElementById('addBoxRow').addEventListener('click', () => {
+  const tbody = document.getElementById('boxTableBody');
+  const idx = tbody.children.length;
+  const tr = document.createElement('tr');
+  tr.dataset.idx = idx;
+  tr.innerHTML = `<td><input type="text" class="b-name" placeholder="纸箱/Box ${idx+1}"></td><td><input type="number" class="b-l" value="400" min="1"></td><td><input type="number" class="b-w" value="300" min="1"></td><td><input type="number" class="b-h" value="250" min="1"></td><td><input type="number" class="b-weight" value="15" min="0" step="0.1"></td><td><input type="number" class="b-qty" value="10" min="1"></td><td class="col-action"><button class="btn-danger del-row">&times;</button></td>`;
+  tbody.appendChild(tr);
+  bindDelRow(tr.querySelector('.del-row'));
+});
+
+function bindDelRow(btn) {
+  btn.addEventListener('click', () => {
+    const row = btn.closest('tr');
+    const tbody = document.getElementById('boxTableBody');
+    if (tbody.children.length > 1) row.remove();
+  });
+}
+document.querySelectorAll('.del-row').forEach(bindDelRow);
+
+// ==================== 批量导入: 粘贴 / CSV ====================
+// 解析从 Excel 复制 (TSV) 或 CSV/TXT 的文本 -> [{name,l,w,h,weight,qty}]
+// 秒级、零依赖, 无需 OCR 模型
+function parseTableText(text) {
+  if (!text || !text.trim()) return [];
+  const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(l => l.length);
+  if (!lines.length) return [];
+
+  function splitCells(line) {
+    if (line.includes('\t')) return line.split('\t');
+    if (line.includes('；') || line.includes(';')) return line.split(/[；;]/);
+    if (line.includes('，') || line.includes(',')) return line.split(/[，,]/);
+    return line.split(/\s{2,}/);
+  }
+  const matrix = lines.map(l => splitCells(l).map(c => c.trim()).filter(c => c !== ''));
+
+  function roleOfHeader(s) {
+    const cls = [];
+    if (/名|称|name/i.test(s)) cls.push('name');
+    if (/长|length|\bl\b/i.test(s) && !/体积|cbm|volume|体/.test(s)) cls.push('l');
+    if (/宽|width|\bw\b/i.test(s) && !/体积|cbm|volume|体/.test(s)) cls.push('w');
+    if (/高|height|\bh\b/i.test(s) && !/体积|cbm|volume|体/.test(s)) cls.push('h');
+    if (/毛重|重量|weight|kg/i.test(s)) cls.push('weight');
+    if (/数量|件|数|pieces|piece|qty|quantity|count|箱数/i.test(s)) cls.push('qty');
+    if (/体积|cbm|volume|方|立方米/i.test(s)) cls.push('volume');
+    return cls;
+  }
+
+  const firstHasPureNumber = matrix[0].some(c => /^\d+(\.\d+)?$/.test(c.replace(/[,，]/g, '')));
+  const hasHeader = !firstHasPureNumber &&
+    (matrix[0].flatMap(roleOfHeader).length >= 1 ||
+     /长|宽|高|重|数量|name|length|width|height|weight|qty/i.test(matrix[0].join('')));
+
+  let colMap = null;
+  let dataRows = matrix;
+  if (hasHeader) {
+    dataRows = matrix.slice(1);
+    colMap = {};
+    matrix[0].forEach((cell, idx) => {
+      for (const r of roleOfHeader(cell)) {
+        if (r === 'volume') continue;
+        if (colMap[r] === undefined) colMap[r] = idx;
+      }
+    });
+    // "长宽高" 合并成 1 列时 l/w/h 同指一列, 无法区分 -> 回退位置解析
+    if (colMap.l !== undefined && colMap.l === colMap.w && colMap.w === colMap.h) colMap = null;
+  }
+
+  const parsed = [];
+  let autoNameIdx = 0;
+  for (const row of dataRows) {
+    if (!row.length) continue;
+    const cells = row.map(c => {
+      const v = parseFloat(c.replace(/[,，]/g, ''));
+      return { raw: c, num: isNaN(v) ? null : v };
+    });
+    let name = '';
+    let l = 0, w = 0, h = 0, weight = 0, qty = 1;
+
+    if (colMap) {
+      const get = (role) => (colMap[role] !== undefined ? cells[colMap[role]] : null);
+      const nameC = colMap.name !== undefined ? cells[colMap.name] : null;
+      name = nameC && nameC.raw ? nameC.raw : '';
+      const lv = get('l'), wv = get('w'), hv = get('h'), wtv = get('weight'), qv = get('qty');
+      l = lv && lv.num != null ? lv.num : 0;
+      w = wv && wv.num != null ? wv.num : 0;
+      h = hv && hv.num != null ? hv.num : 0;
+      weight = wtv && wtv.num != null ? wtv.num : 0;
+      qty = qv && qv.num != null ? qv.num : 1;
+    } else {
+      // 位置 fallback: 首个非数字=名称, 其余数字按 尺寸(50-5000 前3) / 数量(最大整数) / 重量(小数或剩余)
+      const nameCell = cells.find(c => c.num === null);
+      name = nameCell ? nameCell.raw : '';
+      const numeric = cells.filter(c => c.num !== null);
+      const dims = [];
+      const rest = [];
+      for (const c of numeric) {
+        if (c.num >= 50 && c.num <= 5000 && dims.length < 3) dims.push(c.num);
+        else rest.push(c.num);
+      }
+      l = dims[0] || 0; w = dims[1] || 0; h = dims[2] || 0;
+      const ints = rest.filter(v => Number.isInteger(v));
+      const floats = rest.filter(v => !Number.isInteger(v));
+      if (ints.length) qty = Math.max.apply(null, ints);
+      if (floats.length) weight = floats[0];
+      else if (rest.length) weight = rest[0];
+    }
+
+    if (!name) { autoNameIdx++; name = '纸箱' + autoNameIdx; }
+    parsed.push({
+      name: String(name).replace(/[,，:：]/g, '').trim() || ('纸箱' + (parsed.length + 1)),
+      l: Math.round(l) || 0,
+      w: Math.round(w) || 0,
+      h: Math.round(h) || 0,
+      weight: isNaN(weight) ? 0 : Math.round(weight * 100) / 100,
+      qty: Math.round(qty) || 1,
+    });
+  }
+  return parsed.filter(r => r.l || r.w || r.h || r.name);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderPasteTable(rows) {
+  const body = document.getElementById('pasteParsedBody');
+  body.innerHTML = '';
+  const hint = document.getElementById('pasteHint');
+  if (!rows.length) {
+    hint.style.color = '#dc2626';
+    hint.innerHTML = '⚠️ 未解析到有效数据行。请确认粘贴内容包含"长/宽/高/数量"等数字，或点"填入示例"查看格式。 / No rows parsed.';
+    return;
+  }
+  hint.style.color = '#64748b';
+  hint.innerHTML = `✅ 解析到 <b>${rows.length}</b> 行，请检查列对应是否正确（可直接修改单元格），无误后点"应用"。 / Detected ${rows.length} rows.`;
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    tr.style.borderBottom = '1px solid #e2e8f0';
+    tr.innerHTML = `
+      <td style="padding:6px"><input type="text" class="p-name" value="${escapeHtml(r.name)}" style="width:90px"></td>
+      <td style="padding:6px"><input type="number" class="p-l" value="${r.l}" min="1" style="width:70px"></td>
+      <td style="padding:6px"><input type="number" class="p-w" value="${r.w}" min="1" style="width:70px"></td>
+      <td style="padding:6px"><input type="number" class="p-h" value="${r.h}" min="1" style="width:70px"></td>
+      <td style="padding:6px"><input type="number" class="p-weight" value="${r.weight}" min="0" step="0.1" style="width:70px"></td>
+      <td style="padding:6px"><input type="number" class="p-qty" value="${r.qty}" min="1" style="width:70px"></td>
+      <td style="padding:6px"><button class="p-del" data-idx="${i}" style="border:none;background:#fee2e2;color:#dc2626;width:24px;height:24px;border-radius:4px;cursor:pointer">×</button></td>`;
+    body.appendChild(tr);
+  });
+  body.querySelectorAll('.p-del').forEach(btn => {
+    btn.addEventListener('click', () => { btn.closest('tr').remove(); });
+  });
+}
+
+function collectPasteRowsFromTable() {
+  const out = [];
+  document.querySelectorAll('#pasteParsedBody tr').forEach(tr => {
+    out.push({
+      name: tr.querySelector('.p-name').value || '纸箱',
+      l: parseFloat(tr.querySelector('.p-l').value) || 0,
+      w: parseFloat(tr.querySelector('.p-w').value) || 0,
+      h: parseFloat(tr.querySelector('.p-h').value) || 0,
+      weight: parseFloat(tr.querySelector('.p-weight').value) || 0,
+      qty: parseInt(tr.querySelector('.p-qty').value) || 1,
+    });
+  });
+  return out;
+}
+
+function applyPasteToMainTable() {
+  const rows = collectPasteRowsFromTable();
+  if (!rows.length) { alert('没有可应用的数据行 / No data rows'); return; }
+  const tbody = document.getElementById('boxTableBody');
+  tbody.innerHTML = '';
+  rows.forEach((r, idx) => {
+    const tr = document.createElement('tr');
+    tr.dataset.idx = idx;
+    tr.innerHTML = `<td><input type="text" class="b-name" value="${escapeHtml(r.name)}"></td><td><input type="number" class="b-l" value="${r.l}" min="1"></td><td><input type="number" class="b-w" value="${r.w}" min="1"></td><td><input type="number" class="b-h" value="${r.h}" min="1"></td><td><input type="number" class="b-weight" value="${r.weight}" min="0" step="0.1"></td><td><input type="number" class="b-qty" value="${r.qty}" min="1"></td><td class="col-action"><button class="btn-danger del-row">&times;</button></td>`;
+    tbody.appendChild(tr);
+    bindDelRow(tr.querySelector('.del-row'));
+  });
+  document.getElementById('pasteModal').style.display = 'none';
+  document.getElementById('pasteHint').style.color = '#059669';
+  document.getElementById('pasteHint').innerHTML = `✅ 已应用 ${rows.length} 行到主表格 / Applied ${rows.length} rows.`;
+}
+
+const PASTE_SAMPLE = '名称\t长\t宽\t高\t毛重\t数量\nA箱\t580\t380\t300\t12.4\t12\nB箱\t450\t290\t270\t22.12\t26\nC箱\t400\t310\t270\t16.84\t61\n大件\t1200\t1000\t1105\t732.8\t1';
+
+const _pasteTa = document.getElementById('pasteTextArea');
+let _pasteDebounce = null;
+_pasteTa.addEventListener('input', () => {
+  clearTimeout(_pasteDebounce);
+  _pasteDebounce = setTimeout(() => renderPasteTable(parseTableText(_pasteTa.value)), 300);
+});
+document.getElementById('pasteImportBtn').addEventListener('click', () => {
+  document.getElementById('pasteModal').style.display = 'block';
+  setTimeout(() => _pasteTa.focus(), 50);
+});
+document.getElementById('pasteCloseBtn').addEventListener('click', () => { document.getElementById('pasteModal').style.display = 'none'; });
+document.getElementById('pasteCancelBtn').addEventListener('click', () => { document.getElementById('pasteModal').style.display = 'none'; });
+document.getElementById('pasteParseBtn').addEventListener('click', () => renderPasteTable(parseTableText(_pasteTa.value)));
+document.getElementById('pasteSampleBtn').addEventListener('click', () => {
+  _pasteTa.value = PASTE_SAMPLE;
+  renderPasteTable(parseTableText(PASTE_SAMPLE));
+});
+document.getElementById('pasteFileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    _pasteTa.value = reader.result;
+    renderPasteTable(parseTableText(reader.result));
+  };
+  reader.readAsText(file, 'utf-8');
+  e.target.value = '';
+});
+document.getElementById('pasteApplyBtn').addEventListener('click', applyPasteToMainTable);
+
+// 模式切换
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentMode = tab.dataset.mode;
+
+    const pSettings = document.getElementById('palletSettings');
+    const cSettings = document.getElementById('containerSettings');
+    const infoPallet = document.getElementById('infoPallet');
+    const infoContainer = document.getElementById('infoContainer');
+
+    pSettings.classList.add('hidden');
+    cSettings.classList.add('hidden');
+    infoPallet.classList.add('hidden');
+    infoContainer.classList.add('hidden');
+
+    if (currentMode === 'pallet') {
+      pSettings.classList.remove('hidden');
+      infoPallet.classList.remove('hidden');
+      calculateMulti();
+    } else if (currentMode === 'container') {
+      cSettings.classList.remove('hidden');
+      infoContainer.classList.remove('hidden');
+      calculateContainer();
+    }
+  });
+});
+
+// 初始化
+calculateMulti();
+</script>
+</body>
+</html>
